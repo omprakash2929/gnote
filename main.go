@@ -4,12 +4,20 @@ import (
 	"fmt"
 	"os"
 
+	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 )
 
+var (
+	cursorColor             = lipgloss.Color("169")
+	focusedPlaceholderStyle = lipgloss.NewStyle().
+				Foreground(lipgloss.Color("169"))
+)
+
 type model struct {
-	msg string
+	newFileInput           textinput.Model
+	createFileInputVisible bool
 }
 
 func (m model) Init() tea.Cmd {
@@ -17,14 +25,23 @@ func (m model) Init() tea.Cmd {
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	var cmd tea.Cmd
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
 		switch msg.String() {
 		case "ctrl+c", "q":
 			return m, tea.Quit
+		case "ctrl+n":
+			m.createFileInputVisible = true
+			return m, nil
+
 		}
 	}
-	return m, nil
+
+	if m.createFileInputVisible {
+		m.newFileInput, cmd = m.newFileInput.Update(msg)
+	}
+	return m, cmd
 }
 
 func (m model) View() tea.View {
@@ -37,13 +54,25 @@ func (m model) View() tea.View {
 
 	welcome := style.Render("Welcome to Gnote!🗒️")
 	view := ""
+	if m.createFileInputVisible {
+		view = m.newFileInput.View()
+	}
 	help := "Ctrl+N: New Note | Ctrl+L: list | Esc: back/Save Note | Ctrl+Q/Q: Quit !"
 	return tea.NewView(fmt.Sprintf("\n%s\n\n%s\n\n%s", welcome, view, help))
 }
 
 func initializeMode() model {
+	ti := textinput.New()
+	ti.Placeholder = "New File"
+	ti.Focus()
+	ti.CharLimit = 156
+	s := ti.Styles()
+	s.Cursor.Color = cursorColor
+	s.Focused.Prompt = focusedPlaceholderStyle
+	ti.SetStyles(s)
 	return model{
-		msg: "Hello, Gnote!",
+		newFileInput:           ti,
+		createFileInputVisible: false,
 	}
 }
 func main() {
