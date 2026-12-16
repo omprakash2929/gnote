@@ -4,20 +4,33 @@ import (
 	"fmt"
 	"os"
 
+	"charm.land/bubbles/v2/textarea"
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 )
 
 var (
+	vaultDir                string
 	cursorColor             = lipgloss.Color("169")
 	focusedPlaceholderStyle = lipgloss.NewStyle().
 				Foreground(lipgloss.Color("169"))
 )
 
+func init() {
+	homeDir, err := os.UserHomeDir()
+	if err != nil {
+		fmt.Printf("Error getting user home directory: %v\n", err)
+		os.Exit(1)
+	}
+	vaultDir = fmt.Sprintf("%s/.gnote", homeDir)
+}
+
 type model struct {
 	newFileInput           textinput.Model
 	createFileInputVisible bool
+	currentFile            *os.File
+	noteTextArea           textarea.Model
 }
 
 func (m model) Init() tea.Cmd {
@@ -34,12 +47,34 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "ctrl+n":
 			m.createFileInputVisible = true
 			return m, nil
+		case "enter":
+			// todo: create a new file
+			fileName := m.newFileInput.Value()
+			if fileName != "" {
+				filePath := fmt.Sprintf("%s/%s.md", vaultDir, fileName)
+				if _, err := os.Stat(filePath); err == nil {
+					fmt.Printf("File %s already exists!\n", fileName)
+					return m, nil
+				}
+				f, err := os.Create(filePath)
+				if err != nil {
+					fmt.Printf("Error creating file: %v\n", err)
+					return m, nil
+				}
+				m.currentFile = f
+				m.createFileInputVisible = false
+				m.newFileInput.SetValue("")
 
+			}
+			return m, nil
 		}
 	}
 
 	if m.createFileInputVisible {
 		m.newFileInput, cmd = m.newFileInput.Update(msg)
+	}
+	if m.currentFile != nil {
+		m.noteTextArea, cmd = m.noteTextArea.Update(msg)
 	}
 	return m, cmd
 }
@@ -53,15 +88,25 @@ func (m model) View() tea.View {
 		PaddingRight(2)
 
 	welcome := style.Render("Welcome to Gnote!🗒️")
+	help := "Ctrl+N: New Note | Ctrl+L: list | Esc: back/Save Note | Ctrl+Q/Q: Quit !"
 	view := ""
 	if m.createFileInputVisible {
 		view = m.newFileInput.View()
 	}
-	help := "Ctrl+N: New Note | Ctrl+L: list | Esc: back/Save Note | Ctrl+Q/Q: Quit !"
+	if m.currentFile != nil {
+		view = m.noteTextArea.View()
+	}
+
 	return tea.NewView(fmt.Sprintf("\n%s\n\n%s\n\n%s", welcome, view, help))
 }
 
 func initializeMode() model {
+	err := os.MkdirAll(vaultDir, 0750)
+	if err != nil {
+		fmt.Printf("Error creating vault directory: %v\n", err)
+		os.Exit(1)
+	}
+	//? Initialize the text input model for creating a new file
 	ti := textinput.New()
 	ti.Placeholder = "New File"
 	ti.Focus()
@@ -70,9 +115,22 @@ func initializeMode() model {
 	s.Cursor.Color = cursorColor
 	s.Focused.Prompt = focusedPlaceholderStyle
 	ti.SetStyles(s)
+
+	//? Initialize the text area model for writing notes
+	ta := textarea.New()
+	ta.Placeholder = "Write your note here..."
+	ta.ShowLineNumbers = false
+	sa := ta.Styles()
+	sa.Cursor.Color = cursorColor
+	ta.SetStyles(sa)
+	// ta.SetStyles(textarea.DefaultStyles(true)) // default to dark styles.
+	ta.Focus()
+
+	//! Return the initialized model
 	return model{
 		newFileInput:           ti,
 		createFileInputVisible: false,
+		noteTextArea:           ta,
 	}
 }
 func main() {
