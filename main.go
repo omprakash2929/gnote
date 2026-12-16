@@ -47,6 +47,29 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "ctrl+n":
 			m.createFileInputVisible = true
 			return m, nil
+		case "ctrl+s":
+			//? textarea vlaue -> write it in that file descriptor and close it
+			if m.currentFile == nil {
+				break
+			}
+			if err := m.currentFile.Truncate(0); err != nil {
+				fmt.Printf("can not save the file: %v\n", err)
+				return m, nil
+			}
+			if _, err := m.currentFile.Seek(0, 0); err != nil {
+				fmt.Printf("can not save the file: %v\n", err)
+				return m, nil
+			}
+			if _, err := m.currentFile.WriteString(m.noteTextArea.Value()); err != nil {
+				fmt.Printf("can not save the file: %v\n", err)
+				return m, nil
+			}
+			if err := m.currentFile.Close(); err != nil {
+				fmt.Printf("can not close the file: %v\n", err)
+			}
+			m.currentFile = nil
+			m.noteTextArea.SetValue("")
+			return m, nil
 		case "enter":
 			// todo: create a new file
 			fileName := m.newFileInput.Value()
