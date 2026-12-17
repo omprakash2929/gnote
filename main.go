@@ -71,6 +71,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.noteTextArea.SetValue("")
 			return m, nil
 		case "enter":
+			if m.currentFile != nil {
+				break
+			}
 			// todo: create a new file
 			fileName := m.newFileInput.Value()
 			if fileName != "" {
