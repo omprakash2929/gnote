@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 
+	"charm.land/bubbles/v2/list"
 	"charm.land/bubbles/v2/textarea"
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
@@ -15,6 +16,7 @@ var (
 	cursorColor             = lipgloss.Color("169")
 	focusedPlaceholderStyle = lipgloss.NewStyle().
 				Foreground(lipgloss.Color("169"))
+	docStyle = lipgloss.NewStyle().Margin(1, 2)
 )
 
 func init() {
@@ -26,11 +28,21 @@ func init() {
 	vaultDir = fmt.Sprintf("%s/.gnote", homeDir)
 }
 
+type item struct {
+	title, desc string
+}
+
+func (i item) Title() string       { return i.title }
+func (i item) Description() string { return i.desc }
+func (i item) FilterValue() string { return i.title }
+
 type model struct {
 	newFileInput           textinput.Model
 	createFileInputVisible bool
 	currentFile            *os.File
 	noteTextArea           textarea.Model
+	list                   list.Model
+	showingList            bool
 }
 
 func (m model) Init() tea.Cmd {
@@ -40,12 +52,19 @@ func (m model) Init() tea.Cmd {
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		h, v := docStyle.GetFrameSize()
+		m.list.SetSize(msg.Width-h, msg.Height-v)
+
 	case tea.KeyMsg:
 		switch msg.String() {
 		case "ctrl+c", "q":
 			return m, tea.Quit
 		case "ctrl+n":
 			m.createFileInputVisible = true
+			return m, nil
+		case "ctrl+l":
+			m.showingList = !m.showingList
 			return m, nil
 		case "ctrl+s":
 			//? textarea vlaue -> write it in that file descriptor and close it
@@ -102,6 +121,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.currentFile != nil {
 		m.noteTextArea, cmd = m.noteTextArea.Update(msg)
 	}
+	if m.showingList {
+		m.list, cmd = m.list.Update(msg)
+	}
 	return m, cmd
 }
 
@@ -121,6 +143,9 @@ func (m model) View() tea.View {
 	}
 	if m.currentFile != nil {
 		view = m.noteTextArea.View()
+	}
+	if m.showingList {
+		view = m.list.View()
 	}
 
 	return tea.NewView(fmt.Sprintf("\n%s\n\n%s\n\n%s", welcome, view, help))
@@ -152,11 +177,15 @@ func initializeMode() model {
 	// ta.SetStyles(textarea.DefaultStyles(true)) // default to dark styles.
 	ta.Focus()
 
+	//? Initialize the list model for displaying files
+	noteList := listFiles()
+
 	//! Return the initialized model
 	return model{
 		newFileInput:           ti,
 		createFileInputVisible: false,
 		noteTextArea:           ta,
+		list:                   list.New(noteList, list.NewDefaultDelegate(), 0, 0),
 	}
 }
 func main() {
@@ -167,5 +196,30 @@ func main() {
 		fmt.Printf("Alas, there's been an error: %v", err)
 		os.Exit(1)
 	}
+
+}
+
+func listFiles() []list.Item {
+	items := make([]list.Item, 0)
+	entries, err := os.ReadDir(vaultDir)
+	if err != nil {
+		fmt.Printf("Error reading vault directory: %v\n", err)
+		return items
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			info, err := entry.Info()
+			if err != nil {
+				fmt.Printf("Error getting file info: %v\n", err)
+				continue
+			}
+			modTime := info.ModTime().Format("2006-01-02 15:04:05")
+			items = append(items, item{
+				title: entry.Name(),
+				desc:  fmt.Sprintf("Last modified: %s", modTime),
+			})
+		}
+	}
+	return items
 
 }
