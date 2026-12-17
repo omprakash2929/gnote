@@ -179,13 +179,19 @@ func initializeMode() model {
 
 	//? Initialize the list model for displaying files
 	noteList := listFiles()
+	finalList := list.New(noteList, list.NewDefaultDelegate(), 0, 0)
+	finalList.Title = "Your Notes📂"
+	finalList.Styles.Title = lipgloss.NewStyle().
+		Foreground(lipgloss.Color("169")).
+		Bold(true).
+		Underline(true)
 
 	//! Return the initialized model
 	return model{
 		newFileInput:           ti,
 		createFileInputVisible: false,
 		noteTextArea:           ta,
-		list:                   list.New(noteList, list.NewDefaultDelegate(), 0, 0),
+		list:                   finalList,
 	}
 }
 func main() {
