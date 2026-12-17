@@ -93,6 +93,28 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.currentFile != nil {
 				break
 			}
+			if m.showingList {
+				item, ok := m.list.SelectedItem().(item)
+				if ok {
+					filePath := fmt.Sprintf("%s/%s", vaultDir, item.title)
+					content, err := os.ReadFile(filePath)
+					if err != nil {
+						fmt.Printf("Error reading file: %v\n", err)
+						return m, nil
+					}
+					m.noteTextArea.SetValue(string(content))
+
+					f, err := os.OpenFile(filePath, os.O_RDWR, 0644)
+					if err != nil {
+						fmt.Printf("Error opening file: %v\n", err)
+						return m, nil
+					}
+					m.currentFile = f
+					m.showingList = false
+
+				}
+				return m, nil
+			}
 			// todo: create a new file
 			fileName := m.newFileInput.Value()
 			if fileName != "" {
