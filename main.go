@@ -58,12 +58,29 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case tea.KeyMsg:
 		switch msg.String() {
+		case "esc":
+			if m.createFileInputVisible {
+				m.createFileInputVisible = false
+			}
+			if m.currentFile != nil {
+				m.currentFile = nil
+			}
+			if m.showingList {
+				if m.list.FilterState() == list.Filtering {
+					break
+				}
+				m.showingList = false
+			}
+
+			return m, nil
 		case "ctrl+c", "q":
 			return m, tea.Quit
 		case "ctrl+n":
 			m.createFileInputVisible = true
 			return m, nil
 		case "ctrl+l":
+			noteList := listFiles()
+			m.list.SetItems(noteList)
 			m.showingList = !m.showingList
 			return m, nil
 		case "ctrl+s":
@@ -158,7 +175,7 @@ func (m model) View() tea.View {
 		PaddingRight(2)
 
 	welcome := style.Render("Welcome to Gnote!🗒️")
-	help := "Ctrl+N: New Note | Ctrl+L: list | Esc: back/Save Note | Ctrl+Q/Q: Quit !"
+	help := "Ctrl+N: New Note | Ctrl+L: list | Esc: back | Ctrl+Q/Q: Quit !"
 	view := ""
 	if m.createFileInputVisible {
 		view = m.newFileInput.View()
