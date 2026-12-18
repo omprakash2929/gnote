@@ -63,6 +63,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.createFileInputVisible = false
 			}
 			if m.currentFile != nil {
+				m.noteTextArea.SetValue("")
 				m.currentFile = nil
 			}
 			if m.showingList {
