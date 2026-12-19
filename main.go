@@ -54,10 +54,25 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		h, v := docStyle.GetFrameSize()
-		m.list.SetSize(msg.Width-h, msg.Height-v)
+		m.list.SetSize(msg.Width-h, msg.Height-v-5)
 
 	case tea.KeyMsg:
 		switch msg.String() {
+		case "ctrl+d":
+			if m.currentFile != nil {
+				fmt.Printf("File Does not exisit: %s\n", m.currentFile.Name())
+			}
+			noteName := m.list.SelectedItem().(item).title
+			var filePath = fmt.Sprintf("%s/%s", vaultDir, noteName)
+			fmt.Printf("\n Deleting file: %s\n", noteName)
+			if err := os.Remove(filePath); err != nil {
+				fmt.Printf("Error deleting file: %v\n", err)
+				return m, nil
+			}
+			noteList := listFiles()
+			m.list.SetItems(noteList)
+			return m, nil
+
 		case "esc":
 			if m.createFileInputVisible {
 				m.createFileInputVisible = false
@@ -176,7 +191,7 @@ func (m model) View() tea.View {
 		PaddingRight(2)
 
 	welcome := style.Render("Welcome to Gnote!🗒️")
-	help := "Ctrl+N: New Note | Ctrl+L: list | Esc: back | Ctrl+Q/Q: Quit !"
+	help := "Ctrl+N: New Note | Ctrl+L: list | Esc: back |Ctrl+S: save | Ctrl+D: Delete | Ctrl+Q/Q: Quit !"
 	view := ""
 	if m.createFileInputVisible {
 		view = m.newFileInput.View()
