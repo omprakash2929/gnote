@@ -1,4 +1,4 @@
-package main
+package tui
 
 import (
 	"fmt"
@@ -8,35 +8,11 @@ import (
 	"charm.land/bubbles/v2/textarea"
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
+	"github.com/omprakash2929/gnote/internal/storage"
+	"github.com/omprakash2929/gnote/internal/styles"
 )
 
-var (
-	vaultDir                string
-	cursorColor             = lipgloss.Color("169")
-	focusedPlaceholderStyle = lipgloss.NewStyle().
-				Foreground(lipgloss.Color("169"))
-	docStyle = lipgloss.NewStyle().Margin(1, 2)
-)
-
-func init() {
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		fmt.Printf("Error getting user home directory: %v\n", err)
-		os.Exit(1)
-	}
-	vaultDir = fmt.Sprintf("%s/.gnote", homeDir)
-}
-
-type item struct {
-	title, desc string
-}
-
-func (i item) Title() string       { return i.title }
-func (i item) Description() string { return i.desc }
-func (i item) FilterValue() string { return i.title }
-
-type model struct {
+type Model struct {
 	newFileInput           textinput.Model
 	createFileInputVisible bool
 	currentFile            *os.File
@@ -45,15 +21,15 @@ type model struct {
 	showingList            bool
 }
 
-func (m model) Init() tea.Cmd {
+func (m Model) Init() tea.Cmd {
 	return nil
 }
 
-func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
-		h, v := docStyle.GetFrameSize()
+		h, v := styles.DocStyle.GetFrameSize()
 		m.list.SetSize(msg.Width-h, msg.Height-v-5)
 
 	case tea.KeyMsg:
@@ -62,14 +38,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.currentFile != nil {
 				fmt.Printf("File Does not exisit: %s\n", m.currentFile.Name())
 			}
-			noteName := m.list.SelectedItem().(item).title
-			var filePath = fmt.Sprintf("%s/%s", vaultDir, noteName)
+			noteName := m.list.SelectedItem().(storage.Item).Title()
+			var filePath = fmt.Sprintf("%s/%s", storage.VaultDir, noteName)
 			fmt.Printf("\n Deleting file: %s\n", noteName)
 			if err := os.Remove(filePath); err != nil {
 				fmt.Printf("Error deleting file: %v\n", err)
 				return m, nil
 			}
-			noteList := listFiles()
+			noteList := storage.ListFiles()
 			m.list.SetItems(noteList)
 			return m, nil
 
@@ -95,7 +71,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.createFileInputVisible = true
 			return m, nil
 		case "ctrl+l":
-			noteList := listFiles()
+			noteList := storage.ListFiles()
 			m.list.SetItems(noteList)
 			m.showingList = !m.showingList
 			return m, nil
@@ -127,9 +103,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				break
 			}
 			if m.showingList {
-				item, ok := m.list.SelectedItem().(item)
+				item, ok := m.list.SelectedItem().(storage.Item)
 				if ok {
-					filePath := fmt.Sprintf("%s/%s", vaultDir, item.title)
+					filePath := fmt.Sprintf("%s/%s", storage.VaultDir, item.Title())
 					content, err := os.ReadFile(filePath)
 					if err != nil {
 						fmt.Printf("Error reading file: %v\n", err)
@@ -151,7 +127,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// todo: create a new file
 			fileName := m.newFileInput.Value()
 			if fileName != "" {
-				filePath := fmt.Sprintf("%s/%s.md", vaultDir, fileName)
+				filePath := fmt.Sprintf("%s/%s.md", storage.VaultDir, fileName)
 				if _, err := os.Stat(filePath); err == nil {
 					fmt.Printf("File %s already exists!\n", fileName)
 					return m, nil
@@ -182,15 +158,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
-func (m model) View() tea.View {
-	var style = lipgloss.NewStyle().
-		Bold(true).
-		Foreground(lipgloss.Color("16")).
-		Background(lipgloss.Color("169")).
-		PaddingLeft(2).
-		PaddingRight(2)
-
-	welcome := style.Render("Welcome to Gnote!🗒️")
+func (m Model) View() tea.View {
+	welcome := styles.WelcomeStyle.Render("Welcome to Gnote!🗒️")
 	help := "Ctrl+N: New Note | Ctrl+L: list | Esc: back |Ctrl+S: save | Ctrl+D: Delete | Ctrl+Q/Q: Quit !"
 	view := ""
 	if m.createFileInputVisible {
@@ -206,8 +175,8 @@ func (m model) View() tea.View {
 	return tea.NewView(fmt.Sprintf("\n%s\n\n%s\n\n%s", welcome, view, help))
 }
 
-func initializeMode() model {
-	err := os.MkdirAll(vaultDir, 0750)
+func InitializeMode() Model {
+	err := os.MkdirAll(storage.VaultDir, 0750)
 	if err != nil {
 		fmt.Printf("Error creating vault directory: %v\n", err)
 		os.Exit(1)
@@ -218,8 +187,8 @@ func initializeMode() model {
 	ti.Focus()
 	ti.CharLimit = 156
 	s := ti.Styles()
-	s.Cursor.Color = cursorColor
-	s.Focused.Prompt = focusedPlaceholderStyle
+	s.Cursor.Color = styles.CursorColor
+	s.Focused.Prompt = styles.FocusedPlaceholderStyle
 	ti.SetStyles(s)
 
 	//? Initialize the text area model for writing notes
@@ -227,60 +196,22 @@ func initializeMode() model {
 	ta.Placeholder = "Write your note here..."
 	ta.ShowLineNumbers = false
 	sa := ta.Styles()
-	sa.Cursor.Color = cursorColor
+	sa.Cursor.Color = styles.CursorColor
 	ta.SetStyles(sa)
 	// ta.SetStyles(textarea.DefaultStyles(true)) // default to dark styles.
 	ta.Focus()
 
 	//? Initialize the list model for displaying files
-	noteList := listFiles()
+	noteList := storage.ListFiles()
 	finalList := list.New(noteList, list.NewDefaultDelegate(), 0, 0)
 	finalList.Title = "Your Notes📂"
-	finalList.Styles.Title = lipgloss.NewStyle().
-		Foreground(lipgloss.Color("169")).
-		Bold(true).
-		Underline(true)
+	finalList.Styles.Title = styles.ListTitleStyle
 
 	//! Return the initialized model
-	return model{
+	return Model{
 		newFileInput:           ti,
 		createFileInputVisible: false,
 		noteTextArea:           ta,
 		list:                   finalList,
 	}
-}
-func main() {
-	// Your code here
-
-	p := tea.NewProgram(initializeMode())
-	if _, err := p.Run(); err != nil {
-		fmt.Printf("Alas, there's been an error: %v", err)
-		os.Exit(1)
-	}
-
-}
-
-func listFiles() []list.Item {
-	items := make([]list.Item, 0)
-	entries, err := os.ReadDir(vaultDir)
-	if err != nil {
-		fmt.Printf("Error reading vault directory: %v\n", err)
-		return items
-	}
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			info, err := entry.Info()
-			if err != nil {
-				fmt.Printf("Error getting file info: %v\n", err)
-				continue
-			}
-			modTime := info.ModTime().Format("2006-01-02 15:04:05")
-			items = append(items, item{
-				title: entry.Name(),
-				desc:  fmt.Sprintf("Last modified: %s", modTime),
-			})
-		}
-	}
-	return items
-
 }

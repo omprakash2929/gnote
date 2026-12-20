@@ -1,5 +1,5 @@
 build:
-	@go build -o gnote .
+	@go build -o gnote ./cmd/gnote
 	
 run: build
 	@./gnote
