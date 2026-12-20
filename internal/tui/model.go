@@ -19,6 +19,8 @@ type Model struct {
 	noteTextArea           textarea.Model
 	list                   list.Model
 	showingList            bool
+	confirmDelete          bool
+	noteToDelete           string
 }
 
 func (m Model) Init() tea.Cmd {
@@ -33,20 +35,36 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.list.SetSize(msg.Width-h, msg.Height-v-5)
 
 	case tea.KeyMsg:
-		switch msg.String() {
-		case "ctrl+d":
-			if m.currentFile != nil {
-				fmt.Printf("File Does not exisit: %s\n", m.currentFile.Name())
-			}
-			noteName := m.list.SelectedItem().(storage.Item).Title()
-			var filePath = fmt.Sprintf("%s/%s", storage.VaultDir, noteName)
-			fmt.Printf("\n Deleting file: %s\n", noteName)
-			if err := os.Remove(filePath); err != nil {
-				fmt.Printf("Error deleting file: %v\n", err)
+		if m.confirmDelete {
+			switch msg.String() {
+			case "y", "Y":
+				filePath := fmt.Sprintf("%s/%s", storage.VaultDir, m.noteToDelete)
+				if err := os.Remove(filePath); err != nil {
+					fmt.Printf("Error deleting file: %v\n", err)
+				} else {
+					m.list.SetItems(storage.ListFiles())
+				}
+				m.confirmDelete = false
+				m.noteToDelete = ""
+				return m, nil
+			case "n", "N", "esc":
+				m.confirmDelete = false
+				m.noteToDelete = ""
 				return m, nil
 			}
-			noteList := storage.ListFiles()
-			m.list.SetItems(noteList)
+			return m, nil
+		}
+		switch msg.String() {
+
+		case "ctrl+d":
+			if !m.showingList {
+				return m, nil
+			}
+			item, ok := m.list.SelectedItem().(storage.Item)
+			if ok {
+				m.noteToDelete = item.Title()
+				m.confirmDelete = true
+			}
 			return m, nil
 
 		case "esc":
@@ -170,6 +188,9 @@ func (m Model) View() tea.View {
 	}
 	if m.showingList {
 		view = m.list.View()
+	}
+	if m.confirmDelete {
+		view = fmt.Sprintf("Are you sure you want to delete %q? (y/n)", m.noteToDelete)
 	}
 
 	return tea.NewView(fmt.Sprintf("\n%s\n\n%s\n\n%s", welcome, view, help))
