@@ -3,9 +3,16 @@ package storage
 import (
 	"fmt"
 	"os"
+	"sort"
+	"time"
 
 	"charm.land/bubbles/v2/list"
 )
+
+type noteMeta struct {
+	name    string
+	modTime time.Time
+}
 
 var VaultDir string
 
@@ -48,4 +55,38 @@ func ListFiles() []list.Item {
 		}
 	}
 	return items
+}
+
+func GetRecentNotes(limit int) []string {
+	entries, err := os.ReadDir(VaultDir)
+	if err != nil {
+		fmt.Printf("Error reading vault directory: %v\n", err)
+		return nil
+	}
+	var notes []noteMeta
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			info, err := entry.Info()
+			if err != nil {
+				fmt.Printf("Error getting file info: %v\n", err)
+				continue
+			}
+			notes = append(notes, noteMeta{
+				name:    entry.Name(),
+				modTime: info.ModTime(),
+			})
+		}
+	}
+	// Sort notes by modification time in descending order
+	sort.Slice(notes, func(i, j int) bool {
+		return notes[i].modTime.After(notes[j].modTime)
+	})
+	if len(notes) > limit {
+		notes = notes[:limit]
+	}
+	result := make([]string, 0, len(notes))
+	for _, n := range notes {
+		result = append(result, fmt.Sprintf("%s (%s)", n.name, n.modTime.Format("02 Jan 15:04")))
+	}
+	return result
 }

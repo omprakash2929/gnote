@@ -22,6 +22,7 @@ type Model struct {
 	showingList            bool
 	confirmDelete          bool
 	noteToDelete           string
+	recentNotes            []string
 }
 
 func (m Model) Init() tea.Cmd {
@@ -66,6 +67,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.noteToDelete = item.Title()
 				m.confirmDelete = true
 			}
+			m.recentNotes = storage.GetRecentNotes(3)
 			return m, nil
 
 		case "esc":
@@ -88,6 +90,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		case "ctrl+n":
 			m.createFileInputVisible = true
+			m.recentNotes = storage.GetRecentNotes(3)
 			return m, nil
 		case "ctrl+l":
 			noteList := storage.ListFiles()
@@ -116,6 +119,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.currentFile = nil
 			m.noteTextArea.SetValue("")
+			m.recentNotes = storage.GetRecentNotes(3)
 			return m, nil
 		case "enter":
 			if m.currentFile != nil {
@@ -182,7 +186,7 @@ func (m Model) View() tea.View {
 	help := "Ctrl+N: New Note | Ctrl+L: list | Esc: back |Ctrl+S: save | Ctrl+D: Delete | Ctrl+Q/Q: Quit !"
 	view := ""
 	if view == "" {
-		view = lipgloss.NewStyle().
+		welcomeBox := lipgloss.NewStyle().
 			Border(lipgloss.RoundedBorder()).
 			BorderForeground(lipgloss.Color("169")).
 			Padding(1, 3).
@@ -199,6 +203,15 @@ func (m Model) View() tea.View {
 					"  • Ctrl+C/Q →  Quit Gnote\n\n" +
 					"📂 All your notes are safely stored in ~/.gnote",
 			)
+		recentSection := "\n🕒 Recent Notes:\n"
+		if len(m.recentNotes) == 0 {
+			recentSection += "  No notes yet. Press Ctrl+N to create one!"
+		} else {
+			for _, note := range m.recentNotes {
+				recentSection += fmt.Sprintf("  • %s\n", note)
+			}
+		}
+		view = welcomeBox + "\n" + recentSection
 	}
 	if m.createFileInputVisible {
 		view = m.newFileInput.View()
@@ -254,5 +267,6 @@ func InitializeMode() Model {
 		createFileInputVisible: false,
 		noteTextArea:           ta,
 		list:                   finalList,
+		recentNotes:            storage.GetRecentNotes(3),
 	}
 }
