@@ -8,6 +8,7 @@ import (
 	"charm.land/bubbles/v2/textarea"
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/omprakash2929/gnote/internal/storage"
 	"github.com/omprakash2929/gnote/internal/styles"
 )
@@ -180,6 +181,25 @@ func (m Model) View() tea.View {
 	welcome := styles.WelcomeStyle.Render("Welcome to Gnote!🗒️")
 	help := "Ctrl+N: New Note | Ctrl+L: list | Esc: back |Ctrl+S: save | Ctrl+D: Delete | Ctrl+Q/Q: Quit !"
 	view := ""
+	if view == "" {
+		view = lipgloss.NewStyle().
+			Border(lipgloss.RoundedBorder()).
+			BorderForeground(lipgloss.Color("169")).
+			Padding(1, 3).
+			Render(
+				"✨ Welcome to Gnote — Your Fast Terminal Notebook ✨\n\n" +
+					"Write, organize, and manage your Markdown notes\n" +
+					"without ever leaving your terminal.\n\n" +
+					"Quick Shortcuts:\n" +
+					"  • Ctrl+N   →  Create a new note\n" +
+					"  • Ctrl+L   →  Browse & open your saved notes\n" +
+					"  • Ctrl+S   →  Save and close current note\n" +
+					"  • Ctrl+D   →  Delete selected note\n" +
+					"  • Esc      →  Go back to home\n" +
+					"  • Ctrl+C/Q →  Quit Gnote\n\n" +
+					"📂 All your notes are safely stored in ~/.gnote",
+			)
+	}
 	if m.createFileInputVisible {
 		view = m.newFileInput.View()
 	}
