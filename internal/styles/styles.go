@@ -17,4 +17,7 @@ var (
 			Foreground(lipgloss.Color("169")).
 			Bold(true).
 			Underline(true)
+	StatusStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("212")).
+			Bold(true)
 )

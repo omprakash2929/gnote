@@ -23,6 +23,7 @@ type Model struct {
 	confirmDelete          bool
 	noteToDelete           string
 	recentNotes            []string
+	statusMsg              string
 }
 
 func (m Model) Init() tea.Cmd {
@@ -35,16 +36,21 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		h, v := styles.DocStyle.GetFrameSize()
 		m.list.SetSize(msg.Width-h, msg.Height-v-5)
+		m.noteTextArea.SetWidth(msg.Width - h)
+		m.noteTextArea.SetHeight(msg.Height - v - 6)
 
 	case tea.KeyMsg:
+		m.statusMsg = ""
 		if m.confirmDelete {
 			switch msg.String() {
 			case "y", "Y":
 				filePath := fmt.Sprintf("%s/%s", storage.VaultDir, m.noteToDelete)
 				if err := os.Remove(filePath); err != nil {
-					fmt.Printf("Error deleting file: %v\n", err)
+					m.statusMsg = fmt.Sprintf("❌ Error deleting file: %v", err)
 				} else {
 					m.list.SetItems(storage.ListFiles())
+					m.recentNotes = storage.GetRecentNotes(3)
+					m.statusMsg = fmt.Sprintf("🗑️ Deleted %s", m.noteToDelete)
 				}
 				m.confirmDelete = false
 				m.noteToDelete = ""
@@ -75,6 +81,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.createFileInputVisible = false
 			}
 			if m.currentFile != nil {
+				if err := m.currentFile.Close(); err != nil {
+					m.statusMsg = fmt.Sprintf("❌ Error closing file: %v", err)
+				}
 				m.noteTextArea.SetValue("")
 				m.currentFile = nil
 			}
@@ -103,19 +112,21 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				break
 			}
 			if err := m.currentFile.Truncate(0); err != nil {
-				fmt.Printf("can not save the file: %v\n", err)
+				m.statusMsg = fmt.Sprintf("❌ Cannot save file: %v", err)
 				return m, nil
 			}
 			if _, err := m.currentFile.Seek(0, 0); err != nil {
-				fmt.Printf("can not save the file: %v\n", err)
+				m.statusMsg = fmt.Sprintf("❌ Cannot save file: %v", err)
 				return m, nil
 			}
 			if _, err := m.currentFile.WriteString(m.noteTextArea.Value()); err != nil {
-				fmt.Printf("can not save the file: %v\n", err)
+				m.statusMsg = fmt.Sprintf("❌ Cannot save file: %v", err)
 				return m, nil
 			}
 			if err := m.currentFile.Close(); err != nil {
-				fmt.Printf("can not close the file: %v\n", err)
+				m.statusMsg = fmt.Sprintf("❌ Cannot close file: %v", err)
+			} else {
+				m.statusMsg = "✅ Note saved!"
 			}
 			m.currentFile = nil
 			m.noteTextArea.SetValue("")
@@ -131,14 +142,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					filePath := fmt.Sprintf("%s/%s", storage.VaultDir, item.Title())
 					content, err := os.ReadFile(filePath)
 					if err != nil {
-						fmt.Printf("Error reading file: %v\n", err)
+						m.statusMsg = fmt.Sprintf("❌ Error reading file: %v", err)
 						return m, nil
 					}
 					m.noteTextArea.SetValue(string(content))
 
 					f, err := os.OpenFile(filePath, os.O_RDWR, 0644)
 					if err != nil {
-						fmt.Printf("Error opening file: %v\n", err)
+						m.statusMsg = fmt.Sprintf("❌ Error opening file: %v", err)
 						return m, nil
 					}
 					m.currentFile = f
@@ -152,17 +163,18 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if fileName != "" {
 				filePath := fmt.Sprintf("%s/%s.md", storage.VaultDir, fileName)
 				if _, err := os.Stat(filePath); err == nil {
-					fmt.Printf("File %s already exists!\n", fileName)
+					m.statusMsg = fmt.Sprintf("⚠️ File %s already exists!", fileName)
 					return m, nil
 				}
 				f, err := os.Create(filePath)
 				if err != nil {
-					fmt.Printf("Error creating file: %v\n", err)
+					m.statusMsg = fmt.Sprintf("❌ Error creating file: %v", err)
 					return m, nil
 				}
 				m.currentFile = f
 				m.createFileInputVisible = false
 				m.newFileInput.SetValue("")
+				m.recentNotes = storage.GetRecentNotes(3)
 
 			}
 			return m, nil
@@ -226,7 +238,12 @@ func (m Model) View() tea.View {
 		view = fmt.Sprintf("Are you sure you want to delete %q? (y/n)", m.noteToDelete)
 	}
 
-	return tea.NewView(fmt.Sprintf("\n%s\n\n%s\n\n%s", welcome, view, help))
+	statusLine := ""
+	if m.statusMsg != "" {
+		statusLine = "\n" + styles.StatusStyle.Render(m.statusMsg)
+	}
+
+	return tea.NewView(fmt.Sprintf("\n%s\n\n%s%s\n\n%s", welcome, view, statusLine, help))
 }
 
 func InitializeMode() Model {
