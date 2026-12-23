@@ -3,7 +3,9 @@ package storage
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"charm.land/bubbles/v2/list"
@@ -97,4 +99,54 @@ func GetRecentNotes(limit int) []RecentNote {
 		})
 	}
 	return result
+}
+
+func SearchNotes(query string) []list.Item {
+	q := strings.ToLower(strings.TrimSpace(query))
+	if q == "" {
+		return ListFiles()
+	}
+
+	items := make([]list.Item, 0)
+	entries, err := os.ReadDir(VaultDir)
+	if err != nil {
+		return items
+	}
+
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		contentBytes, err := os.ReadFile(filepath.Join(VaultDir, name))
+		if err != nil {
+			continue
+		}
+		content := string(contentBytes)
+		nameMatch := strings.Contains(strings.ToLower(name), q)
+		contentMatch := strings.Contains(strings.ToLower(content), q)
+		if !nameMatch && !contentMatch {
+			continue
+		}
+
+		desc := "Filename match"
+		if contentMatch {
+			for _, line := range strings.Split(content, "\n") {
+				if strings.Contains(strings.ToLower(line), q) {
+					snippet := strings.TrimSpace(line)
+					if len(snippet) > 60 {
+						snippet = snippet[:60] + "..."
+					}
+					desc = fmt.Sprintf("Match: %s", snippet)
+					break
+				}
+			}
+		}
+
+		items = append(items, Item{
+			title: name,
+			desc:  desc,
+		})
+	}
+	return items
 }

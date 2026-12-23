@@ -32,10 +32,12 @@ type Model struct {
 	renameInput            textinput.Model
 	renaming               bool
 	noteToRename           string
+	searchInput            textinput.Model
+	searching              bool
 }
 
 func (m Model) isHomeScreen() bool {
-	return !m.createFileInputVisible && m.currentFile == nil && !m.showingList && !m.confirmDelete && !m.renaming
+	return !m.createFileInputVisible && m.currentFile == nil && !m.showingList && !m.confirmDelete && !m.renaming && !m.searching
 }
 
 func (m Model) openNote(fileName string) Model {
@@ -131,6 +133,24 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.renameInput, cmd = m.renameInput.Update(msg)
 			return m, cmd
 		}
+		if m.searching {
+			switch msg.String() {
+			case "esc":
+				m.searching = false
+				m.searchInput.SetValue("")
+				return m, nil
+			case "enter":
+				query := strings.TrimSpace(m.searchInput.Value())
+				results := storage.SearchNotes(query)
+				m.list.SetItems(results)
+				m.list.Title = fmt.Sprintf("🔍 Search: %q (%d found)", query, len(results))
+				m.searching = false
+				m.showingList = true
+				return m, nil
+			}
+			m.searchInput, cmd = m.searchInput.Update(msg)
+			return m, cmd
+		}
 		switch msg.String() {
 
 		case "ctrl+d":
@@ -182,8 +202,18 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		case "ctrl+l":
 			noteList := storage.ListFiles()
+			m.list.Title = "Your Notes📂"
 			m.list.SetItems(noteList)
 			m.showingList = !m.showingList
+			return m, nil
+		case "ctrl+f":
+			if m.currentFile != nil {
+				return m, nil
+			}
+			m.searching = true
+			m.searchInput.SetValue("")
+			m.createFileInputVisible = false
+			m.showingList = false
 			return m, nil
 		case "ctrl+r":
 			if !m.showingList || m.currentFile != nil {
@@ -300,7 +330,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m Model) View() tea.View {
 	welcome := styles.WelcomeStyle.Render("Welcome to Gnote!🗒️")
-	help := "Ctrl+N: New Note | Ctrl+L: List | Ctrl+R: Rename | Ctrl+P: Preview | Ctrl+S: Save | Ctrl+D: Delete | Esc: Back | Q: Quit"
+	help := "Ctrl+N: New | Ctrl+L: List | Ctrl+F: Search | Ctrl+R: Rename | Ctrl+P: Preview | Ctrl+S: Save | Ctrl+D: Delete | Esc: Back | Q: Quit"
 	view := ""
 	if view == "" {
 		welcomeBox := lipgloss.NewStyle().
@@ -348,6 +378,9 @@ func (m Model) View() tea.View {
 	}
 	if m.renaming {
 		view = fmt.Sprintf("Rename %q to:\n\n%s", m.noteToRename, m.renameInput.View())
+	}
+	if m.searching {
+		view = fmt.Sprintf("🔍 Full-Text Search (Enter to search, Esc to cancel):\n\n%s", m.searchInput.View())
 	}
 
 	statusLine := ""
@@ -397,6 +430,13 @@ func InitializeMode() Model {
 	ri.CharLimit = 156
 	ri.SetStyles(s)
 
+	//? Initialize the text input model for searching notes
+	si := textinput.New()
+	si.Placeholder = "Search notes content..."
+	si.Focus()
+	si.CharLimit = 156
+	si.SetStyles(s)
+
 	//! Return the initialized model
 	return Model{
 		newFileInput:           ti,
@@ -405,5 +445,6 @@ func InitializeMode() Model {
 		list:                   finalList,
 		recentNotes:            storage.GetRecentNotes(3),
 		renameInput:            ri,
+		searchInput:            si,
 	}
 }
