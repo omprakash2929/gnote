@@ -57,7 +57,12 @@ func ListFiles() []list.Item {
 	return items
 }
 
-func GetRecentNotes(limit int) []string {
+type RecentNote struct {
+	Name    string
+	ModTime string
+}
+
+func GetRecentNotes(limit int) []RecentNote {
 	entries, err := os.ReadDir(VaultDir)
 	if err != nil {
 		fmt.Printf("Error reading vault directory: %v\n", err)
@@ -84,9 +89,12 @@ func GetRecentNotes(limit int) []string {
 	if len(notes) > limit {
 		notes = notes[:limit]
 	}
-	result := make([]string, 0, len(notes))
+	result := make([]RecentNote, 0, len(notes))
 	for _, n := range notes {
-		result = append(result, fmt.Sprintf("%s (%s)", n.name, n.modTime.Format("02 Jan 15:04")))
+		result = append(result, RecentNote{
+			Name:    n.name,
+			ModTime: n.modTime.Format("02 Jan 15:04"),
+		})
 	}
 	return result
 }

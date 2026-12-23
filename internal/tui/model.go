@@ -22,8 +22,31 @@ type Model struct {
 	showingList            bool
 	confirmDelete          bool
 	noteToDelete           string
-	recentNotes            []string
+	recentNotes            []storage.RecentNote
 	statusMsg              string
+}
+
+func (m Model) isHomeScreen() bool {
+	return !m.createFileInputVisible && m.currentFile == nil && !m.showingList && !m.confirmDelete
+}
+
+func (m Model) openNote(fileName string) Model {
+	filePath := fmt.Sprintf("%s/%s", storage.VaultDir, fileName)
+	content, err := os.ReadFile(filePath)
+	if err != nil {
+		m.statusMsg = fmt.Sprintf("❌ Error reading file: %v", err)
+		return m
+	}
+	m.noteTextArea.SetValue(string(content))
+
+	f, err := os.OpenFile(filePath, os.O_RDWR, 0644)
+	if err != nil {
+		m.statusMsg = fmt.Sprintf("❌ Error opening file: %v", err)
+		return m
+	}
+	m.currentFile = f
+	m.showingList = false
+	return m
 }
 
 func (m Model) Init() tea.Cmd {
@@ -97,6 +120,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		case "ctrl+c", "q":
 			return m, tea.Quit
+		case "1", "2", "3":
+			if m.isHomeScreen() {
+				idx := int(msg.String()[0] - '1')
+				if idx < len(m.recentNotes) {
+					m = m.openNote(m.recentNotes[idx].Name)
+				}
+				return m, nil
+			}
 		case "ctrl+n":
 			m.createFileInputVisible = true
 			m.recentNotes = storage.GetRecentNotes(3)
@@ -139,22 +170,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.showingList {
 				item, ok := m.list.SelectedItem().(storage.Item)
 				if ok {
-					filePath := fmt.Sprintf("%s/%s", storage.VaultDir, item.Title())
-					content, err := os.ReadFile(filePath)
-					if err != nil {
-						m.statusMsg = fmt.Sprintf("❌ Error reading file: %v", err)
-						return m, nil
-					}
-					m.noteTextArea.SetValue(string(content))
-
-					f, err := os.OpenFile(filePath, os.O_RDWR, 0644)
-					if err != nil {
-						m.statusMsg = fmt.Sprintf("❌ Error opening file: %v", err)
-						return m, nil
-					}
-					m.currentFile = f
-					m.showingList = false
-
+					m = m.openNote(item.Title())
 				}
 				return m, nil
 			}
@@ -215,12 +231,12 @@ func (m Model) View() tea.View {
 					"  • Ctrl+C/Q →  Quit Gnote\n\n" +
 					"📂 All your notes are safely stored in ~/.gnote",
 			)
-		recentSection := "\n🕒 Recent Notes:\n"
+		recentSection := "\n🕒 Recent Notes (Press 1-3 to open):\n"
 		if len(m.recentNotes) == 0 {
 			recentSection += "  No notes yet. Press Ctrl+N to create one!"
 		} else {
-			for _, note := range m.recentNotes {
-				recentSection += fmt.Sprintf("  • %s\n", note)
+			for i, note := range m.recentNotes {
+				recentSection += fmt.Sprintf("  %d. %s (%s)\n", i+1, note.Name, note.ModTime)
 			}
 		}
 		view = welcomeBox + "\n" + recentSection
