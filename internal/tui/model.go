@@ -9,6 +9,7 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"charm.land/glamour/v2"
 	"github.com/omprakash2929/gnote/internal/storage"
 	"github.com/omprakash2929/gnote/internal/styles"
 )
@@ -24,6 +25,9 @@ type Model struct {
 	noteToDelete           string
 	recentNotes            []storage.RecentNote
 	statusMsg              string
+	previewMode            bool
+	previewContent         string
+	windowWidth            int
 }
 
 func (m Model) isHomeScreen() bool {
@@ -57,6 +61,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
+		m.windowWidth = msg.Width
 		h, v := styles.DocStyle.GetFrameSize()
 		m.list.SetSize(msg.Width-h, msg.Height-v-5)
 		m.noteTextArea.SetWidth(msg.Width - h)
@@ -109,6 +114,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 				m.noteTextArea.SetValue("")
 				m.currentFile = nil
+				m.previewMode = false
+				m.previewContent = ""
 			}
 			if m.showingList {
 				if m.list.FilterState() == list.Filtering {
@@ -137,6 +144,34 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.list.SetItems(noteList)
 			m.showingList = !m.showingList
 			return m, nil
+		case "ctrl+p":
+			if m.currentFile == nil {
+				break
+			}
+			if m.previewMode {
+				m.previewMode = false
+				return m, nil
+			}
+			wrapWidth := m.windowWidth - 4
+			if wrapWidth <= 0 {
+				wrapWidth = 80
+			}
+			renderer, err := glamour.NewTermRenderer(
+				glamour.WithStandardStyle("dark"),
+				glamour.WithWordWrap(wrapWidth),
+			)
+			if err != nil {
+				m.statusMsg = fmt.Sprintf("❌ Preview error: %v", err)
+				return m, nil
+			}
+			rendered, err := renderer.Render(m.noteTextArea.Value())
+			if err != nil {
+				m.statusMsg = fmt.Sprintf("❌ Preview error: %v", err)
+				return m, nil
+			}
+			m.previewContent = rendered
+			m.previewMode = true
+			return m, nil
 		case "ctrl+s":
 			//? textarea vlaue -> write it in that file descriptor and close it
 			if m.currentFile == nil {
@@ -160,6 +195,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.statusMsg = "✅ Note saved!"
 			}
 			m.currentFile = nil
+			m.previewMode = false
+			m.previewContent = ""
 			m.noteTextArea.SetValue("")
 			m.recentNotes = storage.GetRecentNotes(3)
 			return m, nil
@@ -200,7 +237,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.createFileInputVisible {
 		m.newFileInput, cmd = m.newFileInput.Update(msg)
 	}
-	if m.currentFile != nil {
+	if m.currentFile != nil && !m.previewMode {
 		m.noteTextArea, cmd = m.noteTextArea.Update(msg)
 	}
 	if m.showingList {
@@ -211,7 +248,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m Model) View() tea.View {
 	welcome := styles.WelcomeStyle.Render("Welcome to Gnote!🗒️")
-	help := "Ctrl+N: New Note | Ctrl+L: list | Esc: back |Ctrl+S: save | Ctrl+D: Delete | Ctrl+Q/Q: Quit !"
+	help := "Ctrl+N: New Note | Ctrl+L: List | Ctrl+P: Preview | Ctrl+S: Save | Ctrl+D: Delete | Esc: Back | Q: Quit"
 	view := ""
 	if view == "" {
 		welcomeBox := lipgloss.NewStyle().
@@ -245,7 +282,11 @@ func (m Model) View() tea.View {
 		view = m.newFileInput.View()
 	}
 	if m.currentFile != nil {
-		view = m.noteTextArea.View()
+		if m.previewMode {
+			view = m.previewContent
+		} else {
+			view = m.noteTextArea.View()
+		}
 	}
 	if m.showingList {
 		view = m.list.View()
