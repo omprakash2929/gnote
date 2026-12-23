@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"charm.land/bubbles/v2/list"
 	"charm.land/bubbles/v2/textarea"
@@ -28,10 +29,13 @@ type Model struct {
 	previewMode            bool
 	previewContent         string
 	windowWidth            int
+	renameInput            textinput.Model
+	renaming               bool
+	noteToRename           string
 }
 
 func (m Model) isHomeScreen() bool {
-	return !m.createFileInputVisible && m.currentFile == nil && !m.showingList && !m.confirmDelete
+	return !m.createFileInputVisible && m.currentFile == nil && !m.showingList && !m.confirmDelete && !m.renaming
 }
 
 func (m Model) openNote(fileName string) Model {
@@ -90,6 +94,43 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			return m, nil
 		}
+		if m.renaming {
+			switch msg.String() {
+			case "esc":
+				m.renaming = false
+				m.noteToRename = ""
+				m.renameInput.SetValue("")
+				return m, nil
+			case "enter":
+				newName := strings.TrimSpace(m.renameInput.Value())
+				if newName != "" {
+					if !strings.HasSuffix(newName, ".md") {
+						newName += ".md"
+					}
+					if newName != m.noteToRename {
+						oldPath := fmt.Sprintf("%s/%s", storage.VaultDir, m.noteToRename)
+						newPath := fmt.Sprintf("%s/%s", storage.VaultDir, newName)
+						if _, err := os.Stat(newPath); err == nil {
+							m.statusMsg = fmt.Sprintf("⚠️ File %s already exists!", newName)
+							return m, nil
+						}
+						if err := os.Rename(oldPath, newPath); err != nil {
+							m.statusMsg = fmt.Sprintf("❌ Error renaming file: %v", err)
+						} else {
+							m.list.SetItems(storage.ListFiles())
+							m.recentNotes = storage.GetRecentNotes(3)
+							m.statusMsg = fmt.Sprintf("✏️ Renamed to %s", newName)
+						}
+					}
+				}
+				m.renaming = false
+				m.noteToRename = ""
+				m.renameInput.SetValue("")
+				return m, nil
+			}
+			m.renameInput, cmd = m.renameInput.Update(msg)
+			return m, cmd
+		}
 		switch msg.String() {
 
 		case "ctrl+d":
@@ -143,6 +184,17 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			noteList := storage.ListFiles()
 			m.list.SetItems(noteList)
 			m.showingList = !m.showingList
+			return m, nil
+		case "ctrl+r":
+			if !m.showingList || m.currentFile != nil {
+				return m, nil
+			}
+			item, ok := m.list.SelectedItem().(storage.Item)
+			if ok {
+				m.noteToRename = item.Title()
+				m.renameInput.SetValue(strings.TrimSuffix(item.Title(), ".md"))
+				m.renaming = true
+			}
 			return m, nil
 		case "ctrl+p":
 			if m.currentFile == nil {
@@ -248,7 +300,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m Model) View() tea.View {
 	welcome := styles.WelcomeStyle.Render("Welcome to Gnote!🗒️")
-	help := "Ctrl+N: New Note | Ctrl+L: List | Ctrl+P: Preview | Ctrl+S: Save | Ctrl+D: Delete | Esc: Back | Q: Quit"
+	help := "Ctrl+N: New Note | Ctrl+L: List | Ctrl+R: Rename | Ctrl+P: Preview | Ctrl+S: Save | Ctrl+D: Delete | Esc: Back | Q: Quit"
 	view := ""
 	if view == "" {
 		welcomeBox := lipgloss.NewStyle().
@@ -294,6 +346,9 @@ func (m Model) View() tea.View {
 	if m.confirmDelete {
 		view = fmt.Sprintf("Are you sure you want to delete %q? (y/n)", m.noteToDelete)
 	}
+	if m.renaming {
+		view = fmt.Sprintf("Rename %q to:\n\n%s", m.noteToRename, m.renameInput.View())
+	}
 
 	statusLine := ""
 	if m.statusMsg != "" {
@@ -335,6 +390,13 @@ func InitializeMode() Model {
 	finalList.Title = "Your Notes📂"
 	finalList.Styles.Title = styles.ListTitleStyle
 
+	//? Initialize the text input model for renaming a file
+	ri := textinput.New()
+	ri.Placeholder = "New File Name"
+	ri.Focus()
+	ri.CharLimit = 156
+	ri.SetStyles(s)
+
 	//! Return the initialized model
 	return Model{
 		newFileInput:           ti,
@@ -342,5 +404,6 @@ func InitializeMode() Model {
 		noteTextArea:           ta,
 		list:                   finalList,
 		recentNotes:            storage.GetRecentNotes(3),
+		renameInput:            ri,
 	}
 }
