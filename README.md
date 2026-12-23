@@ -1,5 +1,7 @@
 # Gnote 🗒️
 
+![Gnote Demo](./Screenshot/demoImg.png)
+
 A fast, distraction-free terminal note-taking app written in Go using [Bubble Tea v2](https://charm.land/bubbletea/v2), [Bubbles v2](https://charm.land/bubbles/v2), [Lip Gloss v2](https://charm.land/lipgloss/v2), and [Glamour v2](https://charm.land/glamour/v2).
 
 All your notes are saved as Markdown (`.md`) files inside `~/.gnote`.
