@@ -348,7 +348,7 @@ func (m Model) View() tea.View {
 					"  • Ctrl+D   →  Delete selected note\n" +
 					"  • Esc      →  Go back to home\n" +
 					"  • Ctrl+C/Q →  Quit Gnote\n\n" +
-					"📂 All your notes are safely stored in ~/.gnote",
+					fmt.Sprintf("📂 Notes folder: %s", storage.VaultDir),
 			)
 		recentSection := "\n🕒 Recent Notes (Press 1-3 to open):\n"
 		if len(m.recentNotes) == 0 {
@@ -392,11 +392,6 @@ func (m Model) View() tea.View {
 }
 
 func InitializeMode() Model {
-	err := os.MkdirAll(storage.VaultDir, 0750)
-	if err != nil {
-		fmt.Printf("Error creating vault directory: %v\n", err)
-		os.Exit(1)
-	}
 	//? Initialize the text input model for creating a new file
 	ti := textinput.New()
 	ti.Placeholder = "New File"

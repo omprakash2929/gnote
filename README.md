@@ -88,3 +88,15 @@ Or using `make`:
 ```bash
 make build
 ```
+
+### Custom Notes Directory
+
+By default, notes are stored in `~/.gnote`. You can change this using the `--dir` flag or the `GNOTE_DIR` environment variable (`--dir` takes priority):
+
+```bash
+# Using CLI flag
+./gnote --dir ~/my-notes
+
+# Using environment variable
+GNOTE_DIR=~/my-notes ./gnote
+```

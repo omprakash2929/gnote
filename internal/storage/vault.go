@@ -18,13 +18,30 @@ type noteMeta struct {
 
 var VaultDir string
 
-func init() {
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		fmt.Printf("Error getting user home directory: %v\n", err)
-		os.Exit(1)
+func InitVault(customDir string) error {
+	dir := strings.TrimSpace(customDir)
+	if dir == "" {
+		dir = strings.TrimSpace(os.Getenv("GNOTE_DIR"))
 	}
-	VaultDir = fmt.Sprintf("%s/.gnote", homeDir)
+	if dir == "" {
+		homeDir, err := os.UserHomeDir()
+		if err != nil {
+			return fmt.Errorf("getting user home directory: %w", err)
+		}
+		dir = filepath.Join(homeDir, ".gnote")
+	} else if strings.HasPrefix(dir, "~/") || dir == "~" {
+		homeDir, err := os.UserHomeDir()
+		if err != nil {
+			return fmt.Errorf("getting user home directory: %w", err)
+		}
+		dir = filepath.Join(homeDir, strings.TrimPrefix(dir, "~"))
+	}
+
+	if err := os.MkdirAll(dir, 0750); err != nil {
+		return fmt.Errorf("creating vault directory: %w", err)
+	}
+	VaultDir = dir
+	return nil
 }
 
 type Item struct {
