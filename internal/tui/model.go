@@ -8,6 +8,7 @@ import (
 	"charm.land/bubbles/v2/list"
 	"charm.land/bubbles/v2/textarea"
 	"charm.land/bubbles/v2/textinput"
+	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"charm.land/glamour/v2"
@@ -27,7 +28,7 @@ type Model struct {
 	recentNotes            []storage.RecentNote
 	statusMsg              string
 	previewMode            bool
-	previewContent         string
+	previewViewport        viewport.Model
 	windowWidth            int
 	renameInput            textinput.Model
 	renaming               bool
@@ -72,6 +73,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.list.SetSize(msg.Width-h, msg.Height-v-5)
 		m.noteTextArea.SetWidth(msg.Width - h)
 		m.noteTextArea.SetHeight(msg.Height - v - 6)
+		m.previewViewport.SetWidth(msg.Width - h)
+		m.previewViewport.SetHeight(msg.Height - v - 6)
 
 	case tea.KeyMsg:
 		m.statusMsg = ""
@@ -176,7 +179,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.noteTextArea.SetValue("")
 				m.currentFile = nil
 				m.previewMode = false
-				m.previewContent = ""
+				m.previewViewport.SetContent("")
 			}
 			if m.showingList {
 				if m.list.FilterState() == list.Filtering {
@@ -251,7 +254,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.statusMsg = fmt.Sprintf("❌ Preview error: %v", err)
 				return m, nil
 			}
-			m.previewContent = rendered
+			m.previewViewport.SetContent(rendered)
+			m.previewViewport.GotoTop()
 			m.previewMode = true
 			return m, nil
 		case "ctrl+s":
@@ -278,7 +282,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.currentFile = nil
 			m.previewMode = false
-			m.previewContent = ""
+			m.previewViewport.SetContent("")
 			m.noteTextArea.SetValue("")
 			m.recentNotes = storage.GetRecentNotes(3)
 			return m, nil
@@ -319,8 +323,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.createFileInputVisible {
 		m.newFileInput, cmd = m.newFileInput.Update(msg)
 	}
-	if m.currentFile != nil && !m.previewMode {
-		m.noteTextArea, cmd = m.noteTextArea.Update(msg)
+	if m.currentFile != nil {
+		if m.previewMode {
+			m.previewViewport, cmd = m.previewViewport.Update(msg)
+		} else {
+			m.noteTextArea, cmd = m.noteTextArea.Update(msg)
+		}
 	}
 	if m.showingList {
 		m.list, cmd = m.list.Update(msg)
@@ -365,7 +373,7 @@ func (m Model) View() tea.View {
 	}
 	if m.currentFile != nil {
 		if m.previewMode {
-			view = m.previewContent
+			view = m.previewViewport.View()
 		} else {
 			view = m.noteTextArea.View()
 		}
@@ -432,6 +440,9 @@ func InitializeMode() Model {
 	si.CharLimit = 156
 	si.SetStyles(s)
 
+	//? Initialize the viewport model for scrollable markdown preview
+	vp := viewport.New(viewport.WithWidth(80), viewport.WithHeight(20))
+
 	//! Return the initialized model
 	return Model{
 		newFileInput:           ti,
@@ -441,5 +452,6 @@ func InitializeMode() Model {
 		recentNotes:            storage.GetRecentNotes(3),
 		renameInput:            ri,
 		searchInput:            si,
+		previewViewport:        vp,
 	}
 }
