@@ -11,12 +11,13 @@ All your notes are saved as Markdown (`.md`) files inside `~/.gnote`.
 ## Features
 
 - **Home Screen & Recent Notes**: Shows the last 3 edited notes with quick-open shortcuts (`1`, `2`, `3`).
-- **Create & Edit Notes**: Create new `.md` notes and write directly in the terminal editor.
-- **Markdown Preview**: Toggle rendered Markdown preview while editing a note (`Ctrl+P`).
+- **Create & Edit Notes**: Create new `.md` notes with an active note title and unsaved (`*`) indicator.
+- **Scrollable Markdown Preview**: Toggle rendered, scrollable Markdown preview while editing a note (`Ctrl+P`).
 - **Browse & Filter Notes**: View all saved notes in a searchable list (`Ctrl+L`).
 - **Full-Text Search**: Search across both note filenames and note contents (`Ctrl+F`).
 - **Rename Notes**: Rename any note directly from the list view (`Ctrl+R`).
-- **Safe Delete**: Delete notes with a `y/n` confirmation prompt (`Ctrl+D`).
+- **Safe Delete & Unsaved Guard**: Delete notes with `y/n` confirmation (`Ctrl+D`) and get prompted before discarding unsaved changes on `Esc`.
+- **Custom Notes Folder**: Override `~/.gnote` using `--dir` or `GNOTE_DIR`.
 - **In-UI Status Messages**: Clean status and error feedback directly inside the TUI.
 
 ---
@@ -47,11 +48,13 @@ All your notes are saved as Markdown (`.md`) files inside `~/.gnote`.
 │       └── main.go          # Application entry point
 ├── internal/
 │   ├── storage/
-│   │   └── vault.go         # Vault setup, listing, recent notes, and search
+│   │   ├── vault.go         # Vault setup, listing, recent notes, and search
+│   │   └── vault_test.go    # Storage unit tests
 │   ├── styles/
 │   │   └── styles.go        # Lip Gloss UI styles
 │   └── tui/
-│       └── model.go         # Bubble Tea model, update loop, and views
+│       ├── model.go         # Bubble Tea model, update loop, and views
+│       └── model_test.go    # TUI unit tests
 ├── go.mod
 ├── go.sum
 └── makefile
@@ -89,7 +92,19 @@ Or using `make`:
 make build
 ```
 
-### Custom Notes Directory
+### Install
+
+```bash
+go install github.com/omprakash2929/gnote/cmd/gnote@latest
+```
+
+Or from source using `make`:
+
+```bash
+make install
+```
+
+### Custom Notes Directory & Flags
 
 By default, notes are stored in `~/.gnote`. You can change this using the `--dir` flag or the `GNOTE_DIR` environment variable (`--dir` takes priority):
 
@@ -99,4 +114,19 @@ By default, notes are stored in `~/.gnote`. You can change this using the `--dir
 
 # Using environment variable
 GNOTE_DIR=~/my-notes ./gnote
+
+# Check version
+./gnote --version
+```
+
+### Testing
+
+```bash
+go test -v ./...
+```
+
+Or using `make`:
+
+```bash
+make test
 ```
