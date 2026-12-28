@@ -128,3 +128,18 @@ func TestPreviewToggle(t *testing.T) {
 		t.Fatal("expected previewMode to be false after second Ctrl+P")
 	}
 }
+
+func TestTypingQInEditorDoesNotQuit(t *testing.T) {
+	m, _ := setupTestModel(t, map[string]string{
+		"note.md": "hello",
+	})
+	defer func() { _ = m.closeCurrentNote() }()
+
+	m = updateModel(m, tea.KeyPressMsg{Code: '1', Text: "1"})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'q', Text: "q"})
+	if cmd != nil {
+		if _, isQuit := cmd().(tea.QuitMsg); isQuit {
+			t.Fatal("pressing 'q' inside the editor should not quit the app")
+		}
+	}
+}

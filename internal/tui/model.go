@@ -218,7 +218,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 
 			return m, nil
-		case "ctrl+c", "q":
+		case "ctrl+c":
+			return m, tea.Quit
+		case "q":
+			if m.currentFile != nil || m.createFileInputVisible || (m.showingList && m.list.FilterState() == list.Filtering) {
+				break
+			}
 			return m, tea.Quit
 		case "1", "2", "3":
 			if m.isHomeScreen() {
@@ -400,14 +405,21 @@ func (m Model) View() tea.View {
 		view = m.newFileInput.View()
 	}
 	if m.currentFile != nil {
+		content := m.noteTextArea.Value()
 		title := filepath.Base(m.currentFile.Name())
-		if m.noteTextArea.Value() != m.originalContent {
+		if content != m.originalContent {
 			title += " *"
 		}
+		lines := 0
+		if content != "" {
+			lines = strings.Count(content, "\n") + 1
+		}
+		words := len(strings.Fields(content))
+		stats := fmt.Sprintf("%d lines • %d words", lines, words)
 		if m.previewMode {
-			view = fmt.Sprintf("📖 %s (Preview — Ctrl+P to edit)\n\n%s", title, m.previewViewport.View())
+			view = fmt.Sprintf("📖 %s  |  %s (Preview — Ctrl+P to edit)\n\n%s", title, stats, m.previewViewport.View())
 		} else {
-			view = fmt.Sprintf("📝 %s\n\n%s", title, m.noteTextArea.View())
+			view = fmt.Sprintf("📝 %s  |  %s\n\n%s", title, stats, m.noteTextArea.View())
 		}
 	}
 	if m.showingList {
