@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"charm.land/bubbles/v2/list"
@@ -35,10 +36,26 @@ type Model struct {
 	noteToRename           string
 	searchInput            textinput.Model
 	searching              bool
+	originalContent        string
+	confirmDiscard         bool
 }
 
 func (m Model) isHomeScreen() bool {
-	return !m.createFileInputVisible && m.currentFile == nil && !m.showingList && !m.confirmDelete && !m.renaming && !m.searching
+	return !m.createFileInputVisible && m.currentFile == nil && !m.showingList && !m.confirmDelete && !m.renaming && !m.searching && !m.confirmDiscard
+}
+
+func (m Model) closeCurrentNote() Model {
+	if m.currentFile != nil {
+		if err := m.currentFile.Close(); err != nil {
+			m.statusMsg = fmt.Sprintf("❌ Error closing file: %v", err)
+		}
+		m.currentFile = nil
+	}
+	m.noteTextArea.SetValue("")
+	m.originalContent = ""
+	m.previewMode = false
+	m.previewViewport.SetContent("")
+	return m
 }
 
 func (m Model) openNote(fileName string) Model {
@@ -49,6 +66,7 @@ func (m Model) openNote(fileName string) Model {
 		return m
 	}
 	m.noteTextArea.SetValue(string(content))
+	m.originalContent = string(content)
 
 	f, err := os.OpenFile(filePath, os.O_RDWR, 0644)
 	if err != nil {
@@ -78,6 +96,19 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case tea.KeyMsg:
 		m.statusMsg = ""
+		if m.confirmDiscard {
+			switch msg.String() {
+			case "y", "Y":
+				m = m.closeCurrentNote()
+				m.confirmDiscard = false
+				m.statusMsg = "Discarded unsaved changes"
+				return m, nil
+			case "n", "N", "esc":
+				m.confirmDiscard = false
+				return m, nil
+			}
+			return m, nil
+		}
 		if m.confirmDelete {
 			switch msg.String() {
 			case "y", "Y":
@@ -173,13 +204,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.createFileInputVisible = false
 			}
 			if m.currentFile != nil {
-				if err := m.currentFile.Close(); err != nil {
-					m.statusMsg = fmt.Sprintf("❌ Error closing file: %v", err)
+				if m.noteTextArea.Value() != m.originalContent {
+					m.confirmDiscard = true
+					return m, nil
 				}
-				m.noteTextArea.SetValue("")
-				m.currentFile = nil
-				m.previewMode = false
-				m.previewViewport.SetContent("")
+				m = m.closeCurrentNote()
 			}
 			if m.showingList {
 				if m.list.FilterState() == list.Filtering {
@@ -281,9 +310,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.statusMsg = "✅ Note saved!"
 			}
 			m.currentFile = nil
-			m.previewMode = false
-			m.previewViewport.SetContent("")
-			m.noteTextArea.SetValue("")
+			m = m.closeCurrentNote()
 			m.recentNotes = storage.GetRecentNotes(3)
 			return m, nil
 		case "enter":
@@ -311,6 +338,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m, nil
 				}
 				m.currentFile = f
+				m.originalContent = ""
 				m.createFileInputVisible = false
 				m.newFileInput.SetValue("")
 				m.recentNotes = storage.GetRecentNotes(3)
@@ -372,10 +400,14 @@ func (m Model) View() tea.View {
 		view = m.newFileInput.View()
 	}
 	if m.currentFile != nil {
+		title := filepath.Base(m.currentFile.Name())
+		if m.noteTextArea.Value() != m.originalContent {
+			title += " *"
+		}
 		if m.previewMode {
-			view = m.previewViewport.View()
+			view = fmt.Sprintf("📖 %s (Preview — Ctrl+P to edit)\n\n%s", title, m.previewViewport.View())
 		} else {
-			view = m.noteTextArea.View()
+			view = fmt.Sprintf("📝 %s\n\n%s", title, m.noteTextArea.View())
 		}
 	}
 	if m.showingList {
@@ -383,6 +415,9 @@ func (m Model) View() tea.View {
 	}
 	if m.confirmDelete {
 		view = fmt.Sprintf("Are you sure you want to delete %q? (y/n)", m.noteToDelete)
+	}
+	if m.confirmDiscard {
+		view = "⚠️ You have unsaved changes. Discard them? (y/n)"
 	}
 	if m.renaming {
 		view = fmt.Sprintf("Rename %q to:\n\n%s", m.noteToRename, m.renameInput.View())
