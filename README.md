@@ -130,3 +130,12 @@ Or using `make`:
 ```bash
 make test
 ```
+
+### Releases
+
+Pre-built binaries for Linux, macOS, and Windows are automatically built and published to **GitHub Releases** whenever a version tag (`v*`) is pushed:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
