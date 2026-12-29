@@ -55,8 +55,32 @@ func main() {
 			}
 			fmt.Printf("Saved note to %s\n", path)
 			return
+		case "read":
+			if len(args) < 2 {
+				fmt.Println("Usage: gnote read <name>")
+				os.Exit(1)
+			}
+			content, err := storage.ReadNote(args[1])
+			if err != nil {
+				fmt.Printf("Error reading note: %v\n", err)
+				os.Exit(1)
+			}
+			fmt.Print(content)
+			return
+		case "rm", "delete":
+			if len(args) < 2 {
+				fmt.Println("Usage: gnote rm <name>")
+				os.Exit(1)
+			}
+			path, err := storage.DeleteNote(args[1])
+			if err != nil {
+				fmt.Printf("Error deleting note: %v\n", err)
+				os.Exit(1)
+			}
+			fmt.Printf("Deleted note %s\n", path)
+			return
 		default:
-			fmt.Printf("Unknown command %q. Use 'gnote list', 'gnote add <name> [text]', or run 'gnote' for TUI.\n", args[0])
+			fmt.Printf("Unknown command %q. Use 'gnote list', 'gnote add <name> [text]', 'gnote read <name>', 'gnote rm <name>', or run 'gnote' for TUI.\n", args[0])
 			os.Exit(1)
 		}
 	}

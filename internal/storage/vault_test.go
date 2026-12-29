@@ -183,3 +183,30 @@ func TestAppendQuickNote(t *testing.T) {
 		t.Errorf("expected %q, got %q", expected, string(data))
 	}
 }
+
+func TestReadAndDeleteNote(t *testing.T) {
+	dir := t.TempDir()
+	if err := InitVault(dir); err != nil {
+		t.Fatalf("InitVault failed: %v", err)
+	}
+
+	if _, err := AppendQuickNote("sample", "hello cli"); err != nil {
+		t.Fatalf("AppendQuickNote failed: %v", err)
+	}
+
+	content, err := ReadNote("sample")
+	if err != nil {
+		t.Fatalf("ReadNote failed: %v", err)
+	}
+	if content != "hello cli\n" {
+		t.Errorf("expected %q, got %q", "hello cli\n", content)
+	}
+
+	deletedPath, err := DeleteNote("sample")
+	if err != nil {
+		t.Fatalf("DeleteNote failed: %v", err)
+	}
+	if _, err := os.Stat(deletedPath); !os.IsNotExist(err) {
+		t.Fatalf("expected file to be deleted, stat err=%v", err)
+	}
+}

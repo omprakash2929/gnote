@@ -191,3 +191,38 @@ func AppendQuickNote(name, text string) (string, error) {
 	}
 	return filePath, nil
 }
+
+func resolveNoteName(name string) (string, error) {
+	cleanName := strings.TrimSpace(name)
+	if cleanName == "" {
+		return "", fmt.Errorf("note name cannot be empty")
+	}
+	if !strings.HasSuffix(cleanName, ".md") {
+		cleanName += ".md"
+	}
+	return cleanName, nil
+}
+
+func ReadNote(name string) (string, error) {
+	cleanName, err := resolveNoteName(name)
+	if err != nil {
+		return "", err
+	}
+	data, err := os.ReadFile(filepath.Join(VaultDir, cleanName))
+	if err != nil {
+		return "", fmt.Errorf("reading note: %w", err)
+	}
+	return string(data), nil
+}
+
+func DeleteNote(name string) (string, error) {
+	cleanName, err := resolveNoteName(name)
+	if err != nil {
+		return "", err
+	}
+	filePath := filepath.Join(VaultDir, cleanName)
+	if err := os.Remove(filePath); err != nil {
+		return "", fmt.Errorf("deleting note: %w", err)
+	}
+	return filePath, nil
+}
