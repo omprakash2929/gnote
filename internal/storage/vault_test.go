@@ -155,3 +155,31 @@ func TestSearchNotes(t *testing.T) {
 		}
 	})
 }
+
+func TestAppendQuickNote(t *testing.T) {
+	dir := t.TempDir()
+	if err := InitVault(dir); err != nil {
+		t.Fatalf("InitVault failed: %v", err)
+	}
+
+	path, err := AppendQuickNote("quick", "first line")
+	if err != nil {
+		t.Fatalf("AppendQuickNote failed: %v", err)
+	}
+	if filepath.Base(path) != "quick.md" {
+		t.Errorf("expected quick.md, got %q", filepath.Base(path))
+	}
+
+	if _, err := AppendQuickNote("quick.md", "second line"); err != nil {
+		t.Fatalf("second AppendQuickNote failed: %v", err)
+	}
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected := "first line\nsecond line\n"
+	if string(data) != expected {
+		t.Errorf("expected %q, got %q", expected, string(data))
+	}
+}

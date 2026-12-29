@@ -167,3 +167,27 @@ func SearchNotes(query string) []list.Item {
 	}
 	return items
 }
+
+func AppendQuickNote(name, text string) (string, error) {
+	cleanName := strings.TrimSpace(name)
+	if cleanName == "" {
+		return "", fmt.Errorf("note name cannot be empty")
+	}
+	if !strings.HasSuffix(cleanName, ".md") {
+		cleanName += ".md"
+	}
+
+	filePath := filepath.Join(VaultDir, cleanName)
+	f, err := os.OpenFile(filePath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
+	if err != nil {
+		return "", fmt.Errorf("opening note: %w", err)
+	}
+	defer f.Close()
+
+	if text != "" {
+		if _, err := f.WriteString(text + "\n"); err != nil {
+			return "", fmt.Errorf("writing note: %w", err)
+		}
+	}
+	return filePath, nil
+}

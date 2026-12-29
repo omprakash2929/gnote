@@ -119,6 +119,18 @@ GNOTE_DIR=~/my-notes ./gnote
 ./gnote --version
 ```
 
+### Quick CLI Commands
+
+You can also list or append notes directly from the terminal without opening the TUI:
+
+```bash
+# List all saved notes
+./gnote list
+
+# Create or append to a note
+./gnote add todo "Buy milk"
+```
+
 ### Testing
 
 ```bash
