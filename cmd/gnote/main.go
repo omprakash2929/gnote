@@ -8,6 +8,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/glamour/v2"
 	"github.com/omprakash2929/gnote/internal/storage"
 	"github.com/omprakash2929/gnote/internal/tui"
 )
@@ -16,6 +17,7 @@ var version = "dev"
 
 func main() {
 	dirFlag := flag.String("dir", "", "custom directory to store notes (overrides GNOTE_DIR)")
+	prettyFlag := flag.Bool("pretty", false, "render markdown output in 'read' command")
 	versionFlag := flag.Bool("version", false, "print gnote version")
 	flag.Parse()
 
@@ -57,16 +59,53 @@ func main() {
 			fmt.Printf("Saved note to %s\n", path)
 			return
 		case "read":
-			if len(args) < 2 {
-				fmt.Println("Usage: gnote read <name>")
+			pretty := *prettyFlag
+			noteName := ""
+			for _, a := range args[1:] {
+				if a == "--pretty" || a == "-pretty" {
+					pretty = true
+				} else if noteName == "" {
+					noteName = a
+				}
+			}
+			if noteName == "" {
+				fmt.Println("Usage: gnote read [--pretty] <name>")
 				os.Exit(1)
 			}
-			content, err := storage.ReadNote(args[1])
+			content, err := storage.ReadNote(noteName)
 			if err != nil {
 				fmt.Printf("Error reading note: %v\n", err)
 				os.Exit(1)
 			}
+			if pretty {
+				renderer, err := glamour.NewTermRenderer(
+					glamour.WithStandardStyle("dark"),
+					glamour.WithWordWrap(80),
+				)
+				if err == nil {
+					if rendered, err := renderer.Render(content); err == nil {
+						fmt.Print(rendered)
+						return
+					}
+				}
+			}
 			fmt.Print(content)
+			return
+		case "search":
+			if len(args) < 2 {
+				fmt.Println("Usage: gnote search <query>")
+				os.Exit(1)
+			}
+			query := strings.Join(args[1:], " ")
+			results := storage.SearchNotes(query)
+			if len(results) == 0 {
+				fmt.Println("No matching notes found.")
+				return
+			}
+			for _, it := range results {
+				item := it.(storage.Item)
+				fmt.Printf("- %s (%s)\n", item.Title(), item.Description())
+			}
 			return
 		case "rm", "delete":
 			if len(args) < 2 {
@@ -94,7 +133,7 @@ func main() {
 			}
 			return
 		default:
-			fmt.Printf("Unknown command %q. Use 'gnote list', 'gnote add <name> [text]', 'gnote read <name>', 'gnote rm <name>', 'gnote daily', or run 'gnote' for TUI.\n", args[0])
+			fmt.Printf("Unknown command %q. Use 'gnote list', 'gnote add <name> [text]', 'gnote read [--pretty] <name>', 'gnote search <query>', 'gnote rm <name>', 'gnote daily', or run 'gnote' for TUI.\n", args[0])
 			os.Exit(1)
 		}
 	}

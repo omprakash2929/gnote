@@ -132,8 +132,12 @@ You can also list or append notes directly from the terminal without opening the
 # Create or append to a note
 ./gnote add todo "Buy milk"
 
-# Print a note's contents
+# Print a note's contents (or render Markdown with --pretty)
 ./gnote read todo
+./gnote read --pretty todo
+
+# Search across note names and contents
+./gnote search "milk"
 
 # Delete a note
 ./gnote rm todo
