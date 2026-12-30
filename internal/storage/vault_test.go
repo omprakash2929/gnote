@@ -1,6 +1,8 @@
 package storage
 
 import (
+	"archive/zip"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -248,5 +250,56 @@ func TestEnsureDailyNote(t *testing.T) {
 	}
 	if string(content) != "# 2026-12-30\n\nMy tasks" {
 		t.Errorf("daily note content was overwritten: %q", string(content))
+	}
+}
+
+func TestExportVault(t *testing.T) {
+	dir := t.TempDir()
+	if err := InitVault(dir); err != nil {
+		t.Fatalf("InitVault failed: %v", err)
+	}
+
+	if _, err := AppendQuickNote("one", "note one"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := AppendQuickNote("two", "note two"); err != nil {
+		t.Fatal(err)
+	}
+
+	zipPath := filepath.Join(t.TempDir(), "backup.zip")
+	count, err := ExportVault(zipPath)
+	if err != nil {
+		t.Fatalf("ExportVault failed: %v", err)
+	}
+	if count != 2 {
+		t.Fatalf("expected 2 exported notes, got %d", count)
+	}
+
+	r, err := zip.OpenReader(zipPath)
+	if err != nil {
+		t.Fatalf("zip.OpenReader failed: %v", err)
+	}
+	defer r.Close()
+
+	if len(r.File) != 2 {
+		t.Fatalf("expected 2 files in zip, got %d", len(r.File))
+	}
+
+	found := map[string]string{}
+	for _, f := range r.File {
+		rc, err := f.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := io.ReadAll(rc)
+		_ = rc.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		found[f.Name] = string(data)
+	}
+
+	if found["one.md"] != "note one\n" || found["two.md"] != "note two\n" {
+		t.Errorf("unexpected zip contents: %+v", found)
 	}
 }

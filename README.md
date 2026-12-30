@@ -144,6 +144,9 @@ You can also list or append notes directly from the terminal without opening the
 
 # Open today's daily note in the TUI
 ./gnote daily
+
+# Backup all notes to a zip archive
+./gnote export backup.zip
 ```
 
 ### Testing

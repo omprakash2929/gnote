@@ -1,7 +1,9 @@
 package storage
 
 import (
+	"archive/zip"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -241,4 +243,56 @@ func EnsureDailyNote(date time.Time) (string, error) {
 	}
 
 	return fileName, nil
+}
+
+func ExportVault(destPath string) (int, error) {
+	outPath := strings.TrimSpace(destPath)
+	if outPath == "" {
+		outPath = fmt.Sprintf("gnote-backup-%s.zip", time.Now().Format("2006-01-02"))
+	}
+	if !strings.HasSuffix(strings.ToLower(outPath), ".zip") {
+		outPath += ".zip"
+	}
+
+	entries, err := os.ReadDir(VaultDir)
+	if err != nil {
+		return 0, fmt.Errorf("reading vault directory: %w", err)
+	}
+
+	outFile, err := os.Create(outPath)
+	if err != nil {
+		return 0, fmt.Errorf("creating zip file: %w", err)
+	}
+	defer outFile.Close()
+
+	zw := zip.NewWriter(outFile)
+	count := 0
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		srcFile, err := os.Open(filepath.Join(VaultDir, entry.Name()))
+		if err != nil {
+			_ = zw.Close()
+			return 0, fmt.Errorf("opening %s: %w", entry.Name(), err)
+		}
+		w, err := zw.Create(entry.Name())
+		if err != nil {
+			_ = srcFile.Close()
+			_ = zw.Close()
+			return 0, fmt.Errorf("adding %s to zip: %w", entry.Name(), err)
+		}
+		if _, err := io.Copy(w, srcFile); err != nil {
+			_ = srcFile.Close()
+			_ = zw.Close()
+			return 0, fmt.Errorf("copying %s: %w", entry.Name(), err)
+		}
+		_ = srcFile.Close()
+		count++
+	}
+
+	if err := zw.Close(); err != nil {
+		return 0, fmt.Errorf("finalizing zip: %w", err)
+	}
+	return count, nil
 }

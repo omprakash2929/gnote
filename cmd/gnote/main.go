@@ -132,8 +132,23 @@ func main() {
 				os.Exit(1)
 			}
 			return
+		case "export":
+			dest := ""
+			if len(args) >= 2 {
+				dest = args[1]
+			}
+			if dest == "" {
+				dest = fmt.Sprintf("gnote-backup-%s.zip", time.Now().Format("2006-01-02"))
+			}
+			count, err := storage.ExportVault(dest)
+			if err != nil {
+				fmt.Printf("Error exporting notes: %v\n", err)
+				os.Exit(1)
+			}
+			fmt.Printf("Exported %d note(s) to %s\n", count, dest)
+			return
 		default:
-			fmt.Printf("Unknown command %q. Use 'gnote list', 'gnote add <name> [text]', 'gnote read [--pretty] <name>', 'gnote search <query>', 'gnote rm <name>', 'gnote daily', or run 'gnote' for TUI.\n", args[0])
+			fmt.Printf("Unknown command %q. Use 'gnote list', 'gnote add <name> [text]', 'gnote read [--pretty] <name>', 'gnote search <query>', 'gnote rm <name>', 'gnote daily', 'gnote export [file.zip]', or run 'gnote' for TUI.\n", args[0])
 			os.Exit(1)
 		}
 	}
