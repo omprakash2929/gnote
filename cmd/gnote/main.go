@@ -19,10 +19,35 @@ func main() {
 	dirFlag := flag.String("dir", "", "custom directory to store notes (overrides GNOTE_DIR)")
 	prettyFlag := flag.Bool("pretty", false, "render markdown output in 'read' command")
 	versionFlag := flag.Bool("version", false, "print gnote version")
+
+	flag.Usage = func() {
+		fmt.Println("gnote - Fast terminal note-taking app (TUI + CLI)")
+		fmt.Println("\nUsage:")
+		fmt.Println("  gnote [flags]                   Launch interactive TUI")
+		fmt.Println("  gnote [flags] <command> [args]  Run a CLI command")
+		fmt.Println("\nCommands:")
+		fmt.Println("  list                  List all saved notes")
+		fmt.Println("  add <name> [text]     Create or append to a note")
+		fmt.Println("  read [--pretty] <name> Print a note (use --pretty to render Markdown)")
+		fmt.Println("  search <query>        Search note names and contents")
+		fmt.Println("  rm <name>             Delete a note")
+		fmt.Println("  daily                 Open today's daily note (YYYY-MM-DD.md) in TUI")
+		fmt.Println("  export [file.zip]     Backup all notes to a zip archive")
+		fmt.Println("  help                  Show this help message")
+		fmt.Println("\nFlags:")
+		flag.PrintDefaults()
+	}
+
 	flag.Parse()
 
 	if *versionFlag {
 		fmt.Printf("gnote %s\n", version)
+		return
+	}
+
+	args := flag.Args()
+	if len(args) > 0 && (args[0] == "help" || args[0] == "--help" || args[0] == "-h") {
+		flag.Usage()
 		return
 	}
 
@@ -31,7 +56,6 @@ func main() {
 		os.Exit(1)
 	}
 
-	args := flag.Args()
 	if len(args) > 0 {
 		switch args[0] {
 		case "list":
