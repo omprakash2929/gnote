@@ -210,3 +210,43 @@ func TestReadAndDeleteNote(t *testing.T) {
 		t.Fatalf("expected file to be deleted, stat err=%v", err)
 	}
 }
+
+func TestEnsureDailyNote(t *testing.T) {
+	dir := t.TempDir()
+	if err := InitVault(dir); err != nil {
+		t.Fatalf("InitVault failed: %v", err)
+	}
+
+	date := time.Date(2026, 12, 30, 10, 0, 0, 0, time.UTC)
+	name, err := EnsureDailyNote(date)
+	if err != nil {
+		t.Fatalf("EnsureDailyNote failed: %v", err)
+	}
+	if name != "2026-12-30.md" {
+		t.Errorf("expected 2026-12-30.md, got %q", name)
+	}
+
+	p := filepath.Join(dir, name)
+	content, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(content) != "# 2026-12-30\n\n" {
+		t.Errorf("unexpected initial daily note content: %q", string(content))
+	}
+
+	// Calling EnsureDailyNote again should not overwrite existing content
+	if err := os.WriteFile(p, []byte("# 2026-12-30\n\nMy tasks"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := EnsureDailyNote(date); err != nil {
+		t.Fatalf("second EnsureDailyNote failed: %v", err)
+	}
+	content, err = os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(content) != "# 2026-12-30\n\nMy tasks" {
+		t.Errorf("daily note content was overwritten: %q", string(content))
+	}
+}

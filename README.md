@@ -11,7 +11,8 @@ All your notes are saved as Markdown (`.md`) files inside `~/.gnote`.
 ## Features
 
 - **Home Screen & Recent Notes**: Shows the last 3 edited notes with quick-open shortcuts (`1`, `2`, `3`).
-- **Create & Edit Notes**: Create new `.md` notes with an active note title and unsaved (`*`) indicator.
+- **Create & Edit Notes**: Create new `.md` notes with an active note title, line/word count, and unsaved (`*`) indicator.
+- **Daily Note**: Open or create today's dated note (`YYYY-MM-DD.md`) with `Ctrl+T` or `gnote daily`.
 - **Scrollable Markdown Preview**: Toggle rendered, scrollable Markdown preview while editing a note (`Ctrl+P`).
 - **Browse & Filter Notes**: View all saved notes in a searchable list (`Ctrl+L`).
 - **Full-Text Search**: Search across both note filenames and note contents (`Ctrl+F`).
@@ -28,6 +29,7 @@ All your notes are saved as Markdown (`.md`) files inside `~/.gnote`.
 | --- | --- |
 | `1`, `2`, `3` | Open recent note from the home screen |
 | `Ctrl+N` | Create a new note |
+| `Ctrl+T` | Open today's daily note (`YYYY-MM-DD.md`) |
 | `Ctrl+L` | Toggle notes list |
 | `Ctrl+F` | Full-text search across notes |
 | `Ctrl+R` | Rename selected note (in list view) |
@@ -135,6 +137,9 @@ You can also list or append notes directly from the terminal without opening the
 
 # Delete a note
 ./gnote rm todo
+
+# Open today's daily note in the TUI
+./gnote daily
 ```
 
 ### Testing

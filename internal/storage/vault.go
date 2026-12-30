@@ -226,3 +226,19 @@ func DeleteNote(name string) (string, error) {
 	}
 	return filePath, nil
 }
+
+func EnsureDailyNote(date time.Time) (string, error) {
+	fileName := date.Format("2006-01-02") + ".md"
+	filePath := filepath.Join(VaultDir, fileName)
+
+	if _, err := os.Stat(filePath); os.IsNotExist(err) {
+		header := fmt.Sprintf("# %s\n\n", date.Format("2006-01-02"))
+		if err := os.WriteFile(filePath, []byte(header), 0644); err != nil {
+			return "", fmt.Errorf("creating daily note: %w", err)
+		}
+	} else if err != nil {
+		return "", fmt.Errorf("checking daily note: %w", err)
+	}
+
+	return fileName, nil
+}

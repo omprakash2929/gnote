@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/omprakash2929/gnote/internal/storage"
@@ -79,8 +80,21 @@ func main() {
 			}
 			fmt.Printf("Deleted note %s\n", path)
 			return
+		case "daily":
+			fileName, err := storage.EnsureDailyNote(time.Now())
+			if err != nil {
+				fmt.Printf("Error opening daily note: %v\n", err)
+				os.Exit(1)
+			}
+			m := tui.InitializeMode().OpenNote(fileName)
+			p := tea.NewProgram(m)
+			if _, err := p.Run(); err != nil {
+				fmt.Printf("Alas, there's been an error: %v", err)
+				os.Exit(1)
+			}
+			return
 		default:
-			fmt.Printf("Unknown command %q. Use 'gnote list', 'gnote add <name> [text]', 'gnote read <name>', 'gnote rm <name>', or run 'gnote' for TUI.\n", args[0])
+			fmt.Printf("Unknown command %q. Use 'gnote list', 'gnote add <name> [text]', 'gnote read <name>', 'gnote rm <name>', 'gnote daily', or run 'gnote' for TUI.\n", args[0])
 			os.Exit(1)
 		}
 	}

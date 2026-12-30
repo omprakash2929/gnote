@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/omprakash2929/gnote/internal/storage"
@@ -141,5 +142,23 @@ func TestTypingQInEditorDoesNotQuit(t *testing.T) {
 		if _, isQuit := cmd().(tea.QuitMsg); isQuit {
 			t.Fatal("pressing 'q' inside the editor should not quit the app")
 		}
+	}
+}
+
+func TestDailyNoteShortcut(t *testing.T) {
+	m, dir := setupTestModel(t, nil)
+	defer func() { _ = m.closeCurrentNote() }()
+
+	m = updateModel(m, tea.KeyPressMsg{Code: 't', Mod: tea.ModCtrl})
+	if m.currentFile == nil {
+		t.Fatal("expected daily note to open after Ctrl+T")
+	}
+
+	expectedName := time.Now().Format("2006-01-02") + ".md"
+	if filepath.Base(m.currentFile.Name()) != expectedName {
+		t.Errorf("expected daily note %q, got %q", expectedName, filepath.Base(m.currentFile.Name()))
+	}
+	if _, err := os.Stat(filepath.Join(dir, expectedName)); err != nil {
+		t.Fatalf("expected daily note file to exist on disk: %v", err)
 	}
 }

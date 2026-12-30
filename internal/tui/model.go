@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"charm.land/bubbles/v2/list"
 	"charm.land/bubbles/v2/textarea"
@@ -58,7 +59,7 @@ func (m Model) closeCurrentNote() Model {
 	return m
 }
 
-func (m Model) openNote(fileName string) Model {
+func (m Model) OpenNote(fileName string) Model {
 	filePath := fmt.Sprintf("%s/%s", storage.VaultDir, fileName)
 	content, err := os.ReadFile(filePath)
 	if err != nil {
@@ -229,10 +230,24 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.isHomeScreen() {
 				idx := int(msg.String()[0] - '1')
 				if idx < len(m.recentNotes) {
-					m = m.openNote(m.recentNotes[idx].Name)
+					m = m.OpenNote(m.recentNotes[idx].Name)
 				}
 				return m, nil
 			}
+		case "ctrl+t":
+			if m.currentFile != nil {
+				break
+			}
+			fileName, err := storage.EnsureDailyNote(time.Now())
+			if err != nil {
+				m.statusMsg = fmt.Sprintf("❌ Error opening daily note: %v", err)
+				return m, nil
+			}
+			m.createFileInputVisible = false
+			m.showingList = false
+			m = m.OpenNote(fileName)
+			m.recentNotes = storage.GetRecentNotes(3)
+			return m, nil
 		case "ctrl+n":
 			m.createFileInputVisible = true
 			m.recentNotes = storage.GetRecentNotes(3)
@@ -325,7 +340,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.showingList {
 				item, ok := m.list.SelectedItem().(storage.Item)
 				if ok {
-					m = m.openNote(item.Title())
+					m = m.OpenNote(item.Title())
 				}
 				return m, nil
 			}
@@ -371,7 +386,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m Model) View() tea.View {
 	welcome := styles.WelcomeStyle.Render("Welcome to Gnote!🗒️")
-	help := "Ctrl+N: New | Ctrl+L: List | Ctrl+F: Search | Ctrl+R: Rename | Ctrl+P: Preview | Ctrl+S: Save | Ctrl+D: Delete | Esc: Back | Q: Quit"
+	help := "Ctrl+N: New | Ctrl+T: Daily | Ctrl+L: List | Ctrl+F: Search | Ctrl+R: Rename | Ctrl+P: Preview | Ctrl+S: Save | Ctrl+D: Delete | Esc: Back | Q: Quit"
 	view := ""
 	if view == "" {
 		welcomeBox := lipgloss.NewStyle().
@@ -384,6 +399,7 @@ func (m Model) View() tea.View {
 					"without ever leaving your terminal.\n\n" +
 					"Quick Shortcuts:\n" +
 					"  • Ctrl+N   →  Create a new note\n" +
+					"  • Ctrl+T   →  Open today's daily note\n" +
 					"  • Ctrl+L   →  Browse & open your saved notes\n" +
 					"  • Ctrl+S   →  Save and close current note\n" +
 					"  • Ctrl+D   →  Delete selected note\n" +
