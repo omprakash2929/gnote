@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
@@ -57,129 +58,126 @@ func main() {
 	}
 
 	if len(args) > 0 {
-		switch args[0] {
-		case "list":
-			items := storage.ListFiles()
-			if len(items) == 0 {
-				fmt.Println("No notes found.")
-				return
-			}
-			for _, it := range items {
-				item := it.(storage.Item)
-				fmt.Printf("- %s (%s)\n", item.Title(), item.Description())
-			}
-			return
-		case "add":
-			if len(args) < 2 {
-				fmt.Println("Usage: gnote add <name> [text]")
-				os.Exit(1)
-			}
-			text := strings.Join(args[2:], " ")
-			path, err := storage.AppendQuickNote(args[1], text)
-			if err != nil {
-				fmt.Printf("Error saving note: %v\n", err)
-				os.Exit(1)
-			}
-			fmt.Printf("Saved note to %s\n", path)
-			return
-		case "read":
-			pretty := *prettyFlag
-			noteName := ""
-			for _, a := range args[1:] {
-				if a == "--pretty" || a == "-pretty" {
-					pretty = true
-				} else if noteName == "" {
-					noteName = a
-				}
-			}
-			if noteName == "" {
-				fmt.Println("Usage: gnote read [--pretty] <name>")
-				os.Exit(1)
-			}
-			content, err := storage.ReadNote(noteName)
-			if err != nil {
-				fmt.Printf("Error reading note: %v\n", err)
-				os.Exit(1)
-			}
-			if pretty {
-				renderer, err := glamour.NewTermRenderer(
-					glamour.WithStandardStyle("dark"),
-					glamour.WithWordWrap(80),
-				)
-				if err == nil {
-					if rendered, err := renderer.Render(content); err == nil {
-						fmt.Print(rendered)
-						return
-					}
-				}
-			}
-			fmt.Print(content)
-			return
-		case "search":
-			if len(args) < 2 {
-				fmt.Println("Usage: gnote search <query>")
-				os.Exit(1)
-			}
-			query := strings.Join(args[1:], " ")
-			results := storage.SearchNotes(query)
-			if len(results) == 0 {
-				fmt.Println("No matching notes found.")
-				return
-			}
-			for _, it := range results {
-				item := it.(storage.Item)
-				fmt.Printf("- %s (%s)\n", item.Title(), item.Description())
-			}
-			return
-		case "rm", "delete":
-			if len(args) < 2 {
-				fmt.Println("Usage: gnote rm <name>")
-				os.Exit(1)
-			}
-			path, err := storage.DeleteNote(args[1])
-			if err != nil {
-				fmt.Printf("Error deleting note: %v\n", err)
-				os.Exit(1)
-			}
-			fmt.Printf("Deleted note %s\n", path)
-			return
-		case "daily":
-			fileName, err := storage.EnsureDailyNote(time.Now())
-			if err != nil {
-				fmt.Printf("Error opening daily note: %v\n", err)
-				os.Exit(1)
-			}
-			m := tui.InitializeMode().OpenNote(fileName)
-			p := tea.NewProgram(m)
-			if _, err := p.Run(); err != nil {
-				fmt.Printf("Alas, there's been an error: %v", err)
-				os.Exit(1)
-			}
-			return
-		case "export":
-			dest := ""
-			if len(args) >= 2 {
-				dest = args[1]
-			}
-			if dest == "" {
-				dest = fmt.Sprintf("gnote-backup-%s.zip", time.Now().Format("2006-01-02"))
-			}
-			count, err := storage.ExportVault(dest)
-			if err != nil {
-				fmt.Printf("Error exporting notes: %v\n", err)
-				os.Exit(1)
-			}
-			fmt.Printf("Exported %d note(s) to %s\n", count, dest)
-			return
-		default:
-			fmt.Printf("Unknown command %q. Use 'gnote list', 'gnote add <name> [text]', 'gnote read [--pretty] <name>', 'gnote search <query>', 'gnote rm <name>', 'gnote daily', 'gnote export [file.zip]', or run 'gnote' for TUI.\n", args[0])
+		if err := runCLI(args, *prettyFlag, os.Stdout); err != nil {
+			fmt.Println(err)
 			os.Exit(1)
 		}
+		return
 	}
 
 	p := tea.NewProgram(tui.InitializeMode())
 	if _, err := p.Run(); err != nil {
 		fmt.Printf("Alas, there's been an error: %v", err)
 		os.Exit(1)
+	}
+}
+
+func runCLI(args []string, prettyFlag bool, out io.Writer) error {
+	switch args[0] {
+	case "list":
+		items := storage.ListFiles()
+		if len(items) == 0 {
+			fmt.Fprintln(out, "No notes found.")
+			return nil
+		}
+		for _, it := range items {
+			item := it.(storage.Item)
+			fmt.Fprintf(out, "- %s (%s)\n", item.Title(), item.Description())
+		}
+		return nil
+	case "add":
+		if len(args) < 2 {
+			return fmt.Errorf("Usage: gnote add <name> [text]")
+		}
+		text := strings.Join(args[2:], " ")
+		path, err := storage.AppendQuickNote(args[1], text)
+		if err != nil {
+			return fmt.Errorf("Error saving note: %w", err)
+		}
+		fmt.Fprintf(out, "Saved note to %s\n", path)
+		return nil
+	case "read":
+		pretty := prettyFlag
+		noteName := ""
+		for _, a := range args[1:] {
+			if a == "--pretty" || a == "-pretty" {
+				pretty = true
+			} else if noteName == "" {
+				noteName = a
+			}
+		}
+		if noteName == "" {
+			return fmt.Errorf("Usage: gnote read [--pretty] <name>")
+		}
+		content, err := storage.ReadNote(noteName)
+		if err != nil {
+			return fmt.Errorf("Error reading note: %w", err)
+		}
+		if pretty {
+			renderer, err := glamour.NewTermRenderer(
+				glamour.WithStandardStyle("dark"),
+				glamour.WithWordWrap(80),
+			)
+			if err == nil {
+				if rendered, err := renderer.Render(content); err == nil {
+					fmt.Fprint(out, rendered)
+					return nil
+				}
+			}
+		}
+		fmt.Fprint(out, content)
+		return nil
+	case "search":
+		if len(args) < 2 {
+			return fmt.Errorf("Usage: gnote search <query>")
+		}
+		query := strings.Join(args[1:], " ")
+		results := storage.SearchNotes(query)
+		if len(results) == 0 {
+			fmt.Fprintln(out, "No matching notes found.")
+			return nil
+		}
+		for _, it := range results {
+			item := it.(storage.Item)
+			fmt.Fprintf(out, "- %s (%s)\n", item.Title(), item.Description())
+		}
+		return nil
+	case "rm", "delete":
+		if len(args) < 2 {
+			return fmt.Errorf("Usage: gnote rm <name>")
+		}
+		path, err := storage.DeleteNote(args[1])
+		if err != nil {
+			return fmt.Errorf("Error deleting note: %w", err)
+		}
+		fmt.Fprintf(out, "Deleted note %s\n", path)
+		return nil
+	case "daily":
+		fileName, err := storage.EnsureDailyNote(time.Now())
+		if err != nil {
+			return fmt.Errorf("Error opening daily note: %w", err)
+		}
+		m := tui.InitializeMode().OpenNote(fileName)
+		p := tea.NewProgram(m)
+		if _, err := p.Run(); err != nil {
+			return fmt.Errorf("Alas, there's been an error: %w", err)
+		}
+		return nil
+	case "export":
+		dest := ""
+		if len(args) >= 2 {
+			dest = args[1]
+		}
+		if dest == "" {
+			dest = fmt.Sprintf("gnote-backup-%s.zip", time.Now().Format("2006-01-02"))
+		}
+		count, err := storage.ExportVault(dest)
+		if err != nil {
+			return fmt.Errorf("Error exporting notes: %w", err)
+		}
+		fmt.Fprintf(out, "Exported %d note(s) to %s\n", count, dest)
+		return nil
+	default:
+		return fmt.Errorf("Unknown command %q. Use 'gnote list', 'gnote add <name> [text]', 'gnote read [--pretty] <name>', 'gnote search <query>', 'gnote rm <name>', 'gnote daily', 'gnote export [file.zip]', or run 'gnote' for TUI.", args[0])
 	}
 }
