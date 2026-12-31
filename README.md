@@ -129,8 +129,12 @@ You can also list or append notes directly from the terminal without opening the
 # List all saved notes
 ./gnote list
 
-# Create or append to a note
+# Create or append to a note (or pipe from stdin)
 ./gnote add todo "Buy milk"
+echo "Call dentist" | ./gnote add todo
+
+# Open or create a note directly in the TUI
+./gnote edit todo
 
 # Print a note's contents (or render Markdown with --pretty)
 ./gnote read todo

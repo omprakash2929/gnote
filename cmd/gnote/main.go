@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -28,7 +29,8 @@ func main() {
 		fmt.Println("  gnote [flags] <command> [args]  Run a CLI command")
 		fmt.Println("\nCommands:")
 		fmt.Println("  list                  List all saved notes")
-		fmt.Println("  add <name> [text]     Create or append to a note")
+		fmt.Println("  add <name> [text]     Create or append to a note (supports stdin pipe)")
+		fmt.Println("  edit <name>           Open or create a note directly in TUI")
 		fmt.Println("  read [--pretty] <name> Print a note (use --pretty to render Markdown)")
 		fmt.Println("  search <query>        Search note names and contents")
 		fmt.Println("  rm <name>             Delete a note")
@@ -58,7 +60,11 @@ func main() {
 	}
 
 	if len(args) > 0 {
-		if err := runCLI(args, *prettyFlag, os.Stdout); err != nil {
+		var stdin io.Reader
+		if stat, err := os.Stdin.Stat(); err == nil && (stat.Mode()&os.ModeCharDevice) == 0 {
+			stdin = os.Stdin
+		}
+		if err := runCLI(args, *prettyFlag, stdin, os.Stdout); err != nil {
 			fmt.Println(err)
 			os.Exit(1)
 		}
@@ -72,7 +78,7 @@ func main() {
 	}
 }
 
-func runCLI(args []string, prettyFlag bool, out io.Writer) error {
+func runCLI(args []string, prettyFlag bool, in io.Reader, out io.Writer) error {
 	switch args[0] {
 	case "list":
 		items := storage.ListFiles()
@@ -90,11 +96,30 @@ func runCLI(args []string, prettyFlag bool, out io.Writer) error {
 			return fmt.Errorf("Usage: gnote add <name> [text]")
 		}
 		text := strings.Join(args[2:], " ")
+		if text == "" && in != nil {
+			if data, err := io.ReadAll(in); err == nil {
+				text = strings.TrimRight(string(data), "\r\n")
+			}
+		}
 		path, err := storage.AppendQuickNote(args[1], text)
 		if err != nil {
 			return fmt.Errorf("Error saving note: %w", err)
 		}
 		fmt.Fprintf(out, "Saved note to %s\n", path)
+		return nil
+	case "edit":
+		if len(args) < 2 {
+			return fmt.Errorf("Usage: gnote edit <name>")
+		}
+		path, err := storage.AppendQuickNote(args[1], "")
+		if err != nil {
+			return fmt.Errorf("Error opening note: %w", err)
+		}
+		m := tui.InitializeMode().OpenNote(filepath.Base(path))
+		p := tea.NewProgram(m)
+		if _, err := p.Run(); err != nil {
+			return fmt.Errorf("Alas, there's been an error: %w", err)
+		}
 		return nil
 	case "read":
 		pretty := prettyFlag
@@ -178,6 +203,6 @@ func runCLI(args []string, prettyFlag bool, out io.Writer) error {
 		fmt.Fprintf(out, "Exported %d note(s) to %s\n", count, dest)
 		return nil
 	default:
-		return fmt.Errorf("Unknown command %q. Use 'gnote list', 'gnote add <name> [text]', 'gnote read [--pretty] <name>', 'gnote search <query>', 'gnote rm <name>', 'gnote daily', 'gnote export [file.zip]', or run 'gnote' for TUI.", args[0])
+		return fmt.Errorf("Unknown command %q. Use 'gnote list', 'gnote add <name> [text]', 'gnote edit <name>', 'gnote read [--pretty] <name>', 'gnote search <query>', 'gnote rm <name>', 'gnote daily', 'gnote export [file.zip]', or run 'gnote' for TUI.", args[0])
 	}
 }
