@@ -152,6 +152,9 @@ echo "Call dentist" | ./gnote add todo
 # Backup all notes to a zip archive
 ./gnote export backup.zip
 
+# Restore notes from a zip archive
+./gnote import backup.zip
+
 # Show vault statistics (notes, lines, words, size)
 ./gnote stats
 ```

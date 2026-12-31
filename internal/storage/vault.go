@@ -344,3 +344,39 @@ func GetVaultStats() (VaultStats, error) {
 	}
 	return stats, nil
 }
+
+func ImportVault(zipPath string) (int, error) {
+	r, err := zip.OpenReader(strings.TrimSpace(zipPath))
+	if err != nil {
+		return 0, fmt.Errorf("opening zip file: %w", err)
+	}
+	defer r.Close()
+
+	count := 0
+	for _, f := range r.File {
+		if f.FileInfo().IsDir() {
+			continue
+		}
+		baseName := filepath.Base(f.Name)
+		if baseName == "" || baseName == "." || baseName == ".." {
+			continue
+		}
+
+		rc, err := f.Open()
+		if err != nil {
+			return count, fmt.Errorf("reading %s from zip: %w", baseName, err)
+		}
+		data, err := io.ReadAll(rc)
+		_ = rc.Close()
+		if err != nil {
+			return count, fmt.Errorf("extracting %s: %w", baseName, err)
+		}
+
+		destPath := filepath.Join(VaultDir, baseName)
+		if err := os.WriteFile(destPath, data, 0644); err != nil {
+			return count, fmt.Errorf("writing %s: %w", baseName, err)
+		}
+		count++
+	}
+	return count, nil
+}

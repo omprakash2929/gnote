@@ -334,3 +334,42 @@ func TestGetVaultStats(t *testing.T) {
 		t.Error("expected LatestNote to be populated")
 	}
 }
+
+func TestImportVault(t *testing.T) {
+	srcDir := t.TempDir()
+	if err := InitVault(srcDir); err != nil {
+		t.Fatalf("InitVault src failed: %v", err)
+	}
+	if _, err := AppendQuickNote("alpha", "alpha content"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := AppendQuickNote("beta", "beta content"); err != nil {
+		t.Fatal(err)
+	}
+
+	zipPath := filepath.Join(t.TempDir(), "backup.zip")
+	if _, err := ExportVault(zipPath); err != nil {
+		t.Fatalf("ExportVault failed: %v", err)
+	}
+
+	destDir := t.TempDir()
+	if err := InitVault(destDir); err != nil {
+		t.Fatalf("InitVault dest failed: %v", err)
+	}
+
+	count, err := ImportVault(zipPath)
+	if err != nil {
+		t.Fatalf("ImportVault failed: %v", err)
+	}
+	if count != 2 {
+		t.Fatalf("expected 2 imported notes, got %d", count)
+	}
+
+	got, err := ReadNote("alpha")
+	if err != nil {
+		t.Fatalf("ReadNote failed: %v", err)
+	}
+	if got != "alpha content\n" {
+		t.Errorf("expected %q, got %q", "alpha content\n", got)
+	}
+}

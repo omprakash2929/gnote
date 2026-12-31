@@ -36,6 +36,7 @@ func main() {
 		fmt.Println("  rm <name>             Delete a note")
 		fmt.Println("  daily                 Open today's daily note (YYYY-MM-DD.md) in TUI")
 		fmt.Println("  export [file.zip]     Backup all notes to a zip archive")
+		fmt.Println("  import <file.zip>     Restore notes from a zip archive")
 		fmt.Println("  stats                 Show vault statistics")
 		fmt.Println("  help                  Show this help message")
 		fmt.Println("\nFlags:")
@@ -203,6 +204,16 @@ func runCLI(args []string, prettyFlag bool, in io.Reader, out io.Writer) error {
 		}
 		fmt.Fprintf(out, "Exported %d note(s) to %s\n", count, dest)
 		return nil
+	case "import":
+		if len(args) < 2 {
+			return fmt.Errorf("Usage: gnote import <file.zip>")
+		}
+		count, err := storage.ImportVault(args[1])
+		if err != nil {
+			return fmt.Errorf("Error importing notes: %w", err)
+		}
+		fmt.Fprintf(out, "Imported %d note(s) from %s\n", count, args[1])
+		return nil
 	case "stats":
 		stats, err := storage.GetVaultStats()
 		if err != nil {
@@ -218,6 +229,6 @@ func runCLI(args []string, prettyFlag bool, in io.Reader, out io.Writer) error {
 		}
 		return nil
 	default:
-		return fmt.Errorf("Unknown command %q. Use 'gnote list', 'gnote add <name> [text]', 'gnote edit <name>', 'gnote read [--pretty] <name>', 'gnote search <query>', 'gnote rm <name>', 'gnote daily', 'gnote export [file.zip]', 'gnote stats', or run 'gnote' for TUI.", args[0])
+		return fmt.Errorf("Unknown command %q. Use 'gnote list', 'gnote add <name> [text]', 'gnote edit <name>', 'gnote read [--pretty] <name>', 'gnote search <query>', 'gnote rm <name>', 'gnote daily', 'gnote export [file.zip]', 'gnote import <file.zip>', 'gnote stats', or run 'gnote' for TUI.", args[0])
 	}
 }
