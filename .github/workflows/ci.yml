@@ -19,6 +19,9 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Vet code
+        run: go vet ./...
+
       - name: Run tests
         run: go test -v ./...
 

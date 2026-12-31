@@ -28,6 +28,7 @@ type Model struct {
 	confirmDelete          bool
 	noteToDelete           string
 	recentNotes            []storage.RecentNote
+	stats                  storage.VaultStats
 	statusMsg              string
 	previewMode            bool
 	previewViewport        viewport.Model
@@ -43,6 +44,14 @@ type Model struct {
 
 func (m Model) isHomeScreen() bool {
 	return !m.createFileInputVisible && m.currentFile == nil && !m.showingList && !m.confirmDelete && !m.renaming && !m.searching && !m.confirmDiscard
+}
+
+func (m Model) refreshHomeData() Model {
+	m.recentNotes = storage.GetRecentNotes(3)
+	if stats, err := storage.GetVaultStats(); err == nil {
+		m.stats = stats
+	}
+	return m
 }
 
 func (m Model) closeCurrentNote() Model {
@@ -118,7 +127,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.statusMsg = fmt.Sprintf("❌ Error deleting file: %v", err)
 				} else {
 					m.list.SetItems(storage.ListFiles())
-					m.recentNotes = storage.GetRecentNotes(3)
+					m = m.refreshHomeData()
 					m.statusMsg = fmt.Sprintf("🗑️ Deleted %s", m.noteToDelete)
 				}
 				m.confirmDelete = false
@@ -155,7 +164,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 							m.statusMsg = fmt.Sprintf("❌ Error renaming file: %v", err)
 						} else {
 							m.list.SetItems(storage.ListFiles())
-							m.recentNotes = storage.GetRecentNotes(3)
+							m = m.refreshHomeData()
 							m.statusMsg = fmt.Sprintf("✏️ Renamed to %s", newName)
 						}
 					}
@@ -246,11 +255,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.createFileInputVisible = false
 			m.showingList = false
 			m = m.OpenNote(fileName)
-			m.recentNotes = storage.GetRecentNotes(3)
+			m = m.refreshHomeData()
 			return m, nil
 		case "ctrl+n":
 			m.createFileInputVisible = true
-			m.recentNotes = storage.GetRecentNotes(3)
+			m = m.refreshHomeData()
 			return m, nil
 		case "ctrl+l":
 			noteList := storage.ListFiles()
@@ -331,7 +340,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.currentFile = nil
 			m = m.closeCurrentNote()
-			m.recentNotes = storage.GetRecentNotes(3)
+			m = m.refreshHomeData()
 			return m, nil
 		case "enter":
 			if m.currentFile != nil {
@@ -361,7 +370,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.originalContent = ""
 				m.createFileInputVisible = false
 				m.newFileInput.SetValue("")
-				m.recentNotes = storage.GetRecentNotes(3)
+				m = m.refreshHomeData()
 
 			}
 			return m, nil
@@ -405,7 +414,8 @@ func (m Model) View() tea.View {
 					"  • Ctrl+D   →  Delete selected note\n" +
 					"  • Esc      →  Go back to home\n" +
 					"  • Ctrl+C/Q →  Quit Gnote\n\n" +
-					fmt.Sprintf("📂 Notes folder: %s", storage.VaultDir),
+					fmt.Sprintf("📂 Notes folder: %s\n", storage.VaultDir) +
+					fmt.Sprintf("📊 Vault: %d notes • %d words", m.stats.TotalNotes, m.stats.TotalWords),
 			)
 		recentSection := "\n🕒 Recent Notes (Press 1-3 to open):\n"
 		if len(m.recentNotes) == 0 {
@@ -507,14 +517,14 @@ func InitializeMode() Model {
 	vp := viewport.New(viewport.WithWidth(80), viewport.WithHeight(20))
 
 	//! Return the initialized model
-	return Model{
+	m := Model{
 		newFileInput:           ti,
 		createFileInputVisible: false,
 		noteTextArea:           ta,
 		list:                   finalList,
-		recentNotes:            storage.GetRecentNotes(3),
 		renameInput:            ri,
 		searchInput:            si,
 		previewViewport:        vp,
 	}
+	return m.refreshHomeData()
 }
