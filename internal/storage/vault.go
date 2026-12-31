@@ -296,3 +296,51 @@ func ExportVault(destPath string) (int, error) {
 	}
 	return count, nil
 }
+
+type VaultStats struct {
+	VaultDir   string
+	TotalNotes int
+	TotalLines int
+	TotalWords int
+	TotalBytes int64
+	LatestNote string
+	LatestTime string
+}
+
+func GetVaultStats() (VaultStats, error) {
+	stats := VaultStats{VaultDir: VaultDir}
+	entries, err := os.ReadDir(VaultDir)
+	if err != nil {
+		return stats, fmt.Errorf("reading vault directory: %w", err)
+	}
+
+	var latestMod time.Time
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+		stats.TotalNotes++
+		stats.TotalBytes += info.Size()
+
+		if info.ModTime().After(latestMod) {
+			latestMod = info.ModTime()
+			stats.LatestNote = entry.Name()
+			stats.LatestTime = latestMod.Format("02 Jan 2006 15:04")
+		}
+
+		data, err := os.ReadFile(filepath.Join(VaultDir, entry.Name()))
+		if err != nil {
+			continue
+		}
+		text := string(data)
+		if text != "" {
+			stats.TotalLines += strings.Count(text, "\n") + 1
+			stats.TotalWords += len(strings.Fields(text))
+		}
+	}
+	return stats, nil
+}

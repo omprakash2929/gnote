@@ -303,3 +303,34 @@ func TestExportVault(t *testing.T) {
 		t.Errorf("unexpected zip contents: %+v", found)
 	}
 }
+
+func TestGetVaultStats(t *testing.T) {
+	dir := t.TempDir()
+	if err := InitVault(dir); err != nil {
+		t.Fatalf("InitVault failed: %v", err)
+	}
+
+	if _, err := AppendQuickNote("first", "hello world"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := AppendQuickNote("second", "one two three"); err != nil {
+		t.Fatal(err)
+	}
+
+	stats, err := GetVaultStats()
+	if err != nil {
+		t.Fatalf("GetVaultStats failed: %v", err)
+	}
+	if stats.TotalNotes != 2 {
+		t.Errorf("expected 2 notes, got %d", stats.TotalNotes)
+	}
+	if stats.TotalWords != 5 {
+		t.Errorf("expected 5 total words, got %d", stats.TotalWords)
+	}
+	if stats.TotalBytes == 0 {
+		t.Error("expected non-zero TotalBytes")
+	}
+	if stats.LatestNote == "" {
+		t.Error("expected LatestNote to be populated")
+	}
+}
